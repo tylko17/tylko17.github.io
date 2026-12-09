@@ -20,19 +20,19 @@
 // summary, stat and preview fill the card that follows the cursor while a title is hovered. preview is one of:
 //   { img: [lightSrc, darkSrc] }, { video: src, poster: src }, or { fig: name } (an SVG from assets/previews.js).
 const PROJECTS = [
-  { slug: 'jwst-forbush', title: 'JWST Forbush Decreases', date: 'NOV.2026', category: 'ASTROPHYSICS', role: 'INDEPENDENT RESEARCH', link: 'projects/jwst-forbush.html',
+  { slug: 'jwst-forbush', title: 'JWST Forbush Decreases', date: '2026', category: 'ASTROPHYSICS', role: 'INDEPENDENT RESEARCH', link: 'projects/jwst-forbush.html',
     summary: 'Using the Webb telescope’s dark exposures as a cosmic-ray detector at L2. After solar storms, the drop there is 1.8 times deeper than on the ground.',
     stat: '17 STORMS / 90 EXPOSURES / NOTE IN DRAFT',
     preview: { img: ['assets/media/jwst-hits-peek-light.png', 'assets/media/jwst-hits-peek-dark.png'] } },
-  { slug: 'skateboarding-humanoid', title: 'Skateboarding Humanoid', date: 'NOV.2026', category: 'ROBOTICS', role: 'INDEPENDENT', link: 'projects/skateboarding-humanoid.html',
+  { slug: 'skateboarding-humanoid', title: 'Skateboarding Humanoid', date: '2026', category: 'ROBOTICS', role: 'INDEPENDENT', link: 'projects/skateboarding-humanoid.html',
     summary: 'A simulated Unitree G1 learning to ride a skateboard in MuJoCo, on the way to the first robot ollie.',
     stat: 'MUJOCO / PPO FROM SCRATCH / 64% BALANCE',
     preview: { video: 'assets/media/kickflip-balance.mp4', poster: 'assets/media/kickflip-balance.jpg' } },
-  { slug: 'symmetry-fuzzer', title: 'Symmetry Fuzzer', date: 'NOV.2026', category: 'SOFTWARE', role: 'INDEPENDENT', link: 'projects/symmetry-fuzzer.html',
+  { slug: 'symmetry-fuzzer', title: 'Symmetry Fuzzer', date: '2026', category: 'SOFTWARE', role: 'INDEPENDENT', link: 'projects/symmetry-fuzzer.html',
     summary: 'Finding physics bugs in GPU robot simulators by checking that moving, turning or mirroring the world changes nothing.',
     stat: '9,000 CHECKS / 2 CANDIDATE BUGS',
     preview: { fig: 'fuzz-strip-mini' } },
-  { slug: 'graph-intuition', title: 'Graph Intuition in LLMs', date: 'NOV.2026', category: 'AI RESEARCH', role: 'DISCRETE MATH PROJECT', link: 'projects/graph-intuition.html',
+  { slug: 'graph-intuition', title: 'Graph Intuition in LLMs', date: '2026', category: 'AI RESEARCH', role: 'DISCRETE MATH PROJECT', link: 'projects/graph-intuition.html',
     summary: 'Do language models reason about graphs, or about text? Asking them to prove their answers, then checking the proofs.',
     stat: 'MACHINE-CHECKED PROOFS / 5-LEVEL LADDER',
     preview: { fig: 'graph-srg-mini' } },
@@ -40,6 +40,18 @@ const PROJECTS = [
 
 // The hover preview card. lerp: how quickly it catches up with the cursor each frame (1 = glued to it).
 // gap: space between the card and the left end of the hovered title (px). tilt: most it leans while moving (deg).
+// Feel of the load-in. msPerChar values are per character; the name types a little slower than
+// the subtitle. stagger is the gap between one project title arriving and the next.
+const INTRO = {
+  nameMs: 38,
+  subtitleMs: 14,
+  jitter: 0.5,          // +/- this fraction of msPerChar, so the typing isn't metronomic (0 = even)
+  staggerMs: 85,
+  travelMs: 700,        // must match the transition duration in the .projects.is-intro CSS
+  contactDelayMs: 140,
+  fontWaitMs: 600,      // longest we wait for webfonts before typing anyway
+};
+
 const PEEK = { width: 340, lerp: 0.14, gap: 36, tilt: 3 };
 
 // Feel of the project scroller. Distances are in projects (1 = one step) unless marked.
@@ -106,6 +118,30 @@ html, body { overscroll-behavior: none; }
 .intro { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
 .name { margin: 0; font-size: 64px; font-weight: 300; letter-spacing: -0.035em; line-height: 0.95; }
 .subtitle { font-size: 20px; line-height: 1.35; }
+
+/* Intro. The name and the subtitle type themselves in on load, then the project titles arrive
+   from the right. Every character is in the DOM from the start, just transparent, so nothing
+   reflows as it types and the final layout is the one the page starts with.
+   Timings are in INTRO at the top of the script. */
+.type .ch { opacity: 0; }
+.type .ch.is-on, .type.is-done .ch { opacity: 1; }
+.type .ch.is-at { position: relative; }
+.type .ch.is-at::after { content: ''; position: absolute; right: -0.08em; top: 0.08em; bottom: 0.06em; width: 0.055em; min-width: 1px; background: currentColor; animation: caret 1.05s steps(1, end) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+#contact.is-held { opacity: 0; }
+#contact.is-held.is-in { opacity: 1; transition: opacity 0.55s ease; }
+
+/* The focused project arrives first, its neighbours follow (--d, set per title by the script). */
+.projects.is-intro .proj-title { opacity: 0; transform: translateX(30px); filter: blur(4px); transition: none; }
+.projects.is-intro.is-in .proj-title { opacity: 1; transform: none; filter: none; transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms), filter 0.7s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  /* No typing and no travel: the text is simply there, the projects fade up. */
+  .type .ch { opacity: 1; }
+  .type .ch.is-at::after { display: none; }
+  .projects.is-intro .proj-title { transform: none; filter: none; }
+  .projects.is-intro.is-in .proj-title { transition: opacity 0.35s ease var(--d, 0ms); }
+}
 
 /* Project scroller. It reaches the top and bottom edges of the box, where a gradient mask fades it out.
    Each project's position, size, opacity and blur are set by the script from its distance to the focus. */
@@ -669,6 +705,45 @@ class Component extends DCLogic {
 // this.active (an index) is the single source of truth. this.p is where the motion is right now,
 // pulled toward active by a spring, and every project's offset, size, opacity and blur comes from
 // its distance to p. Wheel, trackpad, keys, swipes and clicks all just change active.
+// Splits an element's text into per-character spans, hidden, and reveals them one at a time.
+// The spans are all in the DOM from the start, so the line's width and wrapping never change as
+// it types. Spaces stay as plain text nodes, otherwise the subtitle could not wrap. The real text
+// goes on the element as aria-label and the spans are hidden from assistive tech, so a screen
+// reader reads the finished line rather than a stream of letters.
+function splitChars(el) {
+  const text = el.textContent;
+  el.setAttribute('aria-label', text);
+  el.textContent = '';
+  const wrap = document.createElement('span');
+  wrap.setAttribute('aria-hidden', 'true');
+  const chars = [];
+  for (const c of text) {
+    if (c === ' ') { wrap.append(document.createTextNode(' ')); continue; }
+    const s = document.createElement('span');
+    s.className = 'ch';
+    s.textContent = c;
+    wrap.append(s);
+    chars.push(s);
+  }
+  el.append(wrap);
+  el.classList.add('type');
+  return chars;
+}
+
+function typeIn(chars, el, msPerChar, cfg, done) {
+  let i = 0, prev = null;
+  const step = () => {
+    if (prev) prev.classList.remove('is-at');
+    if (i >= chars.length) { el.classList.add('is-done'); if (done) done(); return; }
+    const c = chars[i++];
+    c.classList.add('is-on', 'is-at');
+    prev = c;
+    const j = cfg.jitter ? 1 + (Math.random() - 0.5) * cfg.jitter : 1;
+    setTimeout(step, msPerChar * j);
+  };
+  step();
+}
+
 class FocusScroller {
   constructor(root, projects, cfg) {
     this.root = root;
@@ -1111,6 +1186,56 @@ window.addEventListener('DOMContentLoaded', () => {
     });
     const peek = document.querySelector('.peek');
     if (peek) new Peek(peek, PROJECTS, fs.items, PEEK);
+
+    // The load-in. Arriving from a project page (index.html#slug) skips it: that navigation already
+    // has its own transition morphing the title across, and replaying the intro would fight it.
+    const nameEl = document.querySelector('.name');
+    const subEl = document.querySelector('.subtitle');
+    const contactEl = document.getElementById('contact');
+    const fromProject = PROJECTS.some((pr) => pr.slug && '#' + pr.slug === location.hash);
+    if (!fromProject && nameEl && subEl) {
+      const nameChars = splitChars(nameEl);
+      const subChars = splitChars(subEl);
+      if (contactEl) contactEl.classList.add('is-held');
+      // Hold the projects back, the focused one first and its neighbours stepping outward from it.
+      fs.ol.classList.add('is-intro');
+      const steps = fs.items.map((_, i) => Math.abs(i - fs.active));
+      fs.items.forEach((it, i) => it.a.style.setProperty('--d', steps[i] * INTRO.staggerMs + 'ms'));
+      const lastAt = Math.max(...steps) * INTRO.staggerMs;
+      clearTimeout(fs._metaT);           // the meta line waits until the titles have landed
+
+      const projectsIn = () => {
+        requestAnimationFrame(() => fs.ol.classList.add('is-in'));
+        fs._metaT = setTimeout(() => fs.showMeta(), lastAt + INTRO.travelMs * 0.5);
+        // Once it is over, drop the intro classes so the titles go back to their normal hover behaviour.
+        setTimeout(() => {
+          fs.ol.classList.remove('is-intro', 'is-in');
+          fs.items.forEach((it) => it.a.style.removeProperty('--d'));
+        }, lastAt + INTRO.travelMs + 200);
+      };
+
+      const reduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+      const run = () => {
+        // With reduced motion there is nothing to type: show the lines and bring the projects in at once.
+        if (reduce) {
+          nameEl.classList.add('is-done');
+          subEl.classList.add('is-done');
+          projectsIn();
+          if (contactEl) contactEl.classList.add('is-in');
+          return;
+        }
+        typeIn(nameChars, nameEl, INTRO.nameMs, INTRO, () => {
+          projectsIn();
+          typeIn(subChars, subEl, INTRO.subtitleMs, INTRO, () => {
+            if (contactEl) setTimeout(() => contactEl.classList.add('is-in'), INTRO.contactDelayMs);
+          });
+        });
+      };
+      // Wait for the webfonts, or the text would be typed in one face and reflow into another.
+      if (document.fonts && document.fonts.ready) {
+        Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, INTRO.fontWaitMs))]).then(run);
+      } else run();
+    }
     // Parallax: while a project moves, the cloud chamber drifts with it a few px, the Lorenz plot half as far.
     const chamber = document.querySelector('[data-chamber]');
     fs.onDrift = (px) => {
