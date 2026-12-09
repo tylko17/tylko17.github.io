@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portfolio one page, framed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#ffffff}
+a{color:#1423B2;text-decoration:none}a:hover{opacity:0.6}
+a:focus-visible{outline:2px solid #1423B2;outline-offset:3px}
+</style>
+</helmet>
+<div onMouseMove="{{ move }}" style="position: relative; height: 100vh; min-height: 720px; box-sizing: border-box; background: #ffffff; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1423B2; overflow: hidden">
+
+
+  <canvas data-field="1" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; z-index: 0"></canvas>
+
+  <div data-box="1" style="position: absolute; left: 34px; top: 34px; right: 34px; bottom: 34px; box-sizing: border-box; background: #ffffff; border: 1px solid #1423B2; overflow: hidden; z-index: 0">
+    <canvas data-wave="1" role="img" aria-label="Portfolio one page, framed" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block"></canvas>
+  </div>
+
+  <div style="position: absolute; left: 35px; top: 35px; right: 35px; bottom: 35px; box-sizing: border-box; padding: 36px 44px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px 48px; overflow: auto; z-index: 3; text-shadow: 0 0 10px #ffffff, 0 0 4px #ffffff, 0 0 2px #ffffff">
+
+    <section style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 32px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h1 style="margin: 0; font-size: 64px; font-weight: 300; letter-spacing: -0.035em; line-height: 0.95">Luke Bula</h1>
+        <span style="font-size: 20px; line-height: 1.35">Physics and computer science student at Yale University</span>
+        <span id="contact" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em">[EMAIL] / GITHUB / RESUME</span>
+      </div>
+
+      
+
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 12px; max-width: 300px">
+          
+        </div>
+      </div>
+    </section>
+
+    <section id="work" style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 34px; text-align: right">
+      <a href="#work" style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px">
+        <span style="font-size: 64px; font-weight: 300; letter-spacing: -0.03em; line-height: 1">[PHYSICS PROJECT]</span>
+        <span style="font-size: 13px; font-weight: 700">[MONTH.YYYY] / PHYSICS / [ROLE]</span>
+      </a>
+      <a href="#work" style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px">
+        <span style="font-size: 64px; font-weight: 300; letter-spacing: -0.03em; line-height: 1">[SOFTWARE PROJECT]</span>
+        <span style="font-size: 13px; font-weight: 700">[MONTH.YYYY] / SOFTWARE / [ROLE]</span>
+      </a>
+      <a href="#work" style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px">
+        <span style="font-size: 64px; font-weight: 300; letter-spacing: -0.03em; line-height: 1">[APP NAME]</span>
+        <span style="font-size: 13px; font-weight: 700">[MONTH.YYYY] / SOFTWARE / [ROLE]</span>
+      </a>
+      <a href="#work" style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px">
+        <span style="font-size: 64px; font-weight: 300; letter-spacing: -0.03em; line-height: 1">[SIMULATION]</span>
+        <span style="font-size: 13px; font-weight: 700">[MONTH.YYYY] / BOTH / [ROLE]</span>
+      </a>
+    </section>
+  </div>
+
+  <span style="position: absolute; left: 34px; bottom: 9px; font-size: 12px; color: #1423B2; z-index: 5">© Luke Bula</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    this._reduce = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this._S = this.base();
+    try {
+      const el = document.querySelector('[data-wave]');
+      if (el && window.IntersectionObserver) {
+        this._io = new IntersectionObserver((es) => { this._vis = es[es.length - 1].isIntersecting; });
+        this._io.observe(el);
+      }
+    } catch (e) {}
+    this._tmx = null;
+    const floop = () => {
+      const tt = performance.now() / 1000;
+      if (!document.hidden && this._vis !== false && tt - (this._fl || 0) >= 0) { this._fl = tt; this.drawField(tt); }
+      this._fraf = requestAnimationFrame(floop);
+    };
+    this._fraf = requestAnimationFrame(floop);
+    this._t0 = performance.now();
+    const loop = () => {
+      const t = this._reduce ? 0 : (performance.now() - this._t0) / 1000;
+      if (!document.hidden && this._vis !== false && (t - (this._last || -1) >= 0 || this._reduce)) { this._last = t; this.draw(t); }
+      this._raf = requestAnimationFrame(loop);
+    };
+    this._raf = requestAnimationFrame(loop);
+  }
+  componentWillUnmount() { if (this._raf) cancelAnimationFrame(this._raf); if (this._fraf) cancelAnimationFrame(this._fraf); if (this._io) this._io.disconnect(); }
+  base() {
+    const s = 10, rho = 28, b = 8 / 3, h = 0.005;
+    let x = -8, y = -8, z = 27;
+    const pts = [];
+    for (let i = 0; i < 420000; i++) {
+      const a1 = s * (y - x), b1 = x * (rho - z) - y, c1 = x * y - b * z;
+      const x2 = x + h / 2 * a1, y2 = y + h / 2 * b1, z2 = z + h / 2 * c1;
+      const a2 = s * (y2 - x2), b2 = x2 * (rho - z2) - y2, c2 = x2 * y2 - b * z2;
+      const x3 = x + h / 2 * a2, y3 = y + h / 2 * b2, z3 = z + h / 2 * c2;
+      const a3 = s * (y3 - x3), b3 = x3 * (rho - z3) - y3, c3 = x3 * y3 - b * z3;
+      const x4 = x + h * a3, y4 = y + h * b3, z4 = z + h * c3;
+      const a4 = s * (y4 - x4), b4 = x4 * (rho - z4) - y4, c4 = x4 * y4 - b * z4;
+      x += h / 6 * (a1 + 2 * a2 + 2 * a3 + a4);
+      y += h / 6 * (b1 + 2 * b2 + 2 * b3 + b4);
+      z += h / 6 * (c1 + 2 * c2 + 2 * c3 + c4);
+      if (i > 600 && i % 3 === 0) pts.push(x, y, z);
+    }
+    return new Float32Array(pts);
+  }
+  drawField(t) {
+    const cv = document.querySelector('[data-field]');
+    if (!cv) return;
+    const r = cv.getBoundingClientRect();
+    const W = r.width, H = r.height;
+    if (W < 2 || H < 2) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this._tmx == null) { this._tmx = W / 2; this._tmy = H / 2; this._ex = W / 2; this._ey = H / 2; }
+    this._ex += (this._tmx - this._ex) * 0.015;
+    this._ey += (this._tmy - this._ey) * 0.015;
+    const S = 0.42 * H;
+    const al = (this._ey / H - 0.5) * 0.25;
+    const sep = 1.1 + (this._ex / W - 0.5) * 0.25;
+    const key = al.toFixed(4) + ',' + sep.toFixed(4) + ',' + pw + ',' + ph;
+    if (this._fo && this._fw === pw && this._fh === ph) {
+      if (key !== this._fk) { this._fk = key; this.blit(ctx, W, H, al, sep); }
+      return;
+    }
+    this._fw = pw; this._fh = ph;
+    const oc = document.createElement('canvas');
+    oc.width = Math.round((W + 160) * dpr); oc.height = Math.round((H + 160) * dpr);
+    const octx = oc.getContext('2d');
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ca = 1, sa = 0;
+    const cx = W / 2 + 80, cy = H / 2 + 80;
+    const P = [[-0.55, 0], [0.55, 0]];
+    const out = [0, 0, 0];
+    const field = (x, y) => {
+      let bx = 0, by = 0, mind = 1e9;
+      for (const p of P) {
+        const dx = x - p[0], dy = y - p[1];
+        const n2 = dx * dx + dy * dy, n = Math.sqrt(n2);
+        if (n2 < mind) mind = n2;
+        const md = (ca * dx + sa * dy) / n;
+        const k = 1 / (n2 * n);
+        bx += (3 * md * dx / n - ca) * k;
+        by += (3 * md * dy / n - sa) * k;
+      }
+      out[0] = bx; out[1] = by; out[2] = mind;
+    };
+    const h = 0.06;
+    const dots = [];
+    for (let i = 0; i < 8; i++) dots.push(new Path2D());
+    let cur = null;
+    const emit = (x0, y0, x1, y1) => {
+      for (let j = 0; j < 14; j++) {
+        const n = ++cur.n;
+        const f = j / 14;
+        const bx = cx + (x0 + (x1 - x0) * f) * S, by = cy + (y0 + (y1 - y0) * f) * S;
+        if (bx > 228 && bx < W - 68 && by > 228 && by < H - 68) continue;
+        if (bx < -5 || bx > W + 165 || by < -5 || by > H + 165) continue;
+        const nz = 0.5 + 0.5 * Math.sin(n * 0.09 + cur.ph1) * Math.sin(n * 0.026 + cur.ph2);
+        const dl = Math.min(1, cur.dens * 2.6 * Math.pow(nz, 2.6));
+        const sp = cur.w * 2.0;
+        for (let k = 0; k < 2; k++) {
+          const hh = Math.sin((n * 4 + k) * 12.9898 + cur.seed) * 43758.5453, r = hh - Math.floor(hh);
+          if (r > dl) continue;
+          const u2 = hh * 7.13, r2 = u2 - Math.floor(u2);
+          const u3 = hh * 13.37, r3 = u3 - Math.floor(u3);
+          const u4 = hh * 3.91, r4 = u4 - Math.floor(u4);
+          const sz = 1.5 + 1.0 * r4;
+          dots[Math.floor(r2 * 8000) & 7].rect(bx + (r2 - 0.5) * 2 * sp, by + (r3 - 0.5) * 2 * sp, sz, sz);
+        }
+      }
+    };
+    const trace = (x, y, sg) => {
+      for (let st = 0; st < 600; st++) {
+        const ox = x, oy = y;
+        field(x, y);
+        let m = Math.hypot(out[0], out[1]);
+        if (m < 1e-12) break;
+        field(x + sg * 0.5 * h * out[0] / m, y + sg * 0.5 * h * out[1] / m);
+        m = Math.hypot(out[0], out[1]);
+        if (m < 1e-12) break;
+        x += sg * h * out[0] / m; y += sg * h * out[1] / m;
+        if (out[2] < 0.0016 || x * x + y * y > 60) break;
+        emit(ox, oy, x, y);
+      }
+    };
+    let sd = 777;
+    const rnd = () => {
+      sd = (sd + 0x6D2B79F5) | 0;
+      let u = Math.imul(sd ^ (sd >>> 15), 1 | sd);
+      u = (u + Math.imul(u ^ (u >>> 7), 61 | u)) ^ u;
+      return ((u ^ (u >>> 14)) >>> 0) / 4294967296;
+    };
+    const arr = [];
+    for (let d = 0; d < 2; d++) {
+      for (let i = 0; i < 36; i++) arr.push({ d, ring: true, a: 6.2832 * rnd(), rho: 0.1, al: 0.05 + 0.25 * rnd() * rnd(), w: 0.4 + 0.9 * rnd() * rnd() });
+      for (let i = 0; i < 34; i++) arr.push({ d, ring: false, sgn: rnd() < 0.5 ? 1 : -1, rho: 0.22 * Math.pow(18, rnd()), al: 0.05 + 0.25 * rnd() * rnd(), w: 0.4 + 0.9 * rnd() * rnd() });
+    }
+    for (const q of arr) Object.assign(q, { seed: rnd() * 100, ph1: 6.28 * rnd(), ph2: 6.28 * rnd(), dens: 0.35 + 0.55 * rnd(), n: 0 });
+    for (const q of arr) {
+      const px = P[q.d][0], py = P[q.d][1];
+      let sx, sy;
+      if (q.ring) { sx = px + q.rho * Math.cos(q.a); sy = py + q.rho * Math.sin(q.a); }
+      else { sx = px - q.sgn * sa * q.rho; sy = py + q.sgn * ca * q.rho; }
+      cur = q; q.n = 0;
+      trace(sx, sy, 1); trace(sx, sy, -1);
+    }
+    octx.fillStyle = 'rgba(20,35,178,0.2)';
+    for (let b = 0; b < 8; b++) octx.fill(dots[b]);
+    this._fo = oc;
+    this._fk = key;
+    this.blit(ctx, W, H, al, sep);
+  }
+  blit(ctx, W, H, al, sep) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(al);
+    ctx.scale(1 + (sep - 1.1) / 1.1 * 0.9, 1);
+    ctx.drawImage(this._fo, -W / 2 - 80, -H / 2 - 80, W + 160, H + 160);
+    ctx.restore();
+  }
+  renderVals() {
+    return {
+      move: (ev) => {
+        const r = ev.currentTarget.getBoundingClientRect();
+        this._tmx = ev.clientX - r.left;
+        this._tmy = ev.clientY - r.top;
+      }
+    };
+  }
+  draw(t) {
+    const cv = document.querySelector('[data-wave]');
+    if (!cv) return;
+    const r = cv.getBoundingClientRect();
+    const W = r.width, H = r.height;
+    if (W < 2 || H < 2) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const u = 0.5 + 0.5 * Math.sin(0.25 * t), v = 0.5 + 0.5 * Math.sin(0.17 * t + 1.3);
+    const s = 10 + (v - 0.5) * 1.0, rho = 28 + (u - 0.5) * 3, b = 8 / 3 + (v - 0.5) * 0.12, h = 0.0667;
+    const S = this._S, N = S.length / 3;
+    const th = 0.35 + (u - 0.5) * 0.3, c = Math.cos(th), sn = Math.sin(th);
+    const sc = 2.1 * Math.min(0.62 * W / 44, 0.88 * H / 52);
+    const cx = W * 0.32, cy = H * 0.56;
+    const path = new Path2D();
+    for (let i = 0; i < N; i++) {
+      let x = S[3 * i], y = S[3 * i + 1], z = S[3 * i + 2];
+      for (let k = 0; k < 3; k++) {
+        const a1 = s * (y - x), b1 = x * (rho - z) - y, c1 = x * y - b * z;
+        const x2 = x + h / 2 * a1, y2 = y + h / 2 * b1, z2 = z + h / 2 * c1;
+        const a2 = s * (y2 - x2), b2 = x2 * (rho - z2) - y2, c2 = x2 * y2 - b * z2;
+        const x3 = x + h / 2 * a2, y3 = y + h / 2 * b2, z3 = z + h / 2 * c2;
+        const a3 = s * (y3 - x3), b3 = x3 * (rho - z3) - y3, c3 = x3 * y3 - b * z3;
+        const x4 = x + h * a3, y4 = y + h * b3, z4 = z + h * c3;
+        const a4 = s * (y4 - x4), b4 = x4 * (rho - z4) - y4, c4 = x4 * y4 - b * z4;
+        x += h / 6 * (a1 + 2 * a2 + 2 * a3 + a4);
+        y += h / 6 * (b1 + 2 * b2 + 2 * b3 + b4);
+        z += h / 6 * (c1 + 2 * c2 + 2 * c3 + c4);
+      }
+      path.rect(cx + (x * c + y * sn) * sc - 0.6, cy - (z - 25) * sc - 0.6, 1.2, 1.2);
+    }
+    ctx.fillStyle = '#1423B2';
+    ctx.globalAlpha = 0.28;
+    ctx.fill(path);
+    ctx.globalAlpha = 1;
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Intuition in LLMs | Luke Bula</title>
+<meta name="description" content="Do language models reason about graph structure or about text? Testing whether they can prove their answers on graph isomorphism, with machine-checked certificates.">
+<script>
+  (function () {
+    var r = document.documentElement, t = null;
+    try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    r.setAttribute('data-theme', t);
+    if ('onpagereveal' in window) addEventListener('pagereveal', function (e) { if (!e.viewTransition) r.classList.add('intro'); });
+    else r.classList.add('intro');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<div class="frame" aria-hidden="true"></div>
+
+<header class="bar">
+  <a class="home" href="../index.html#graph-intuition">Luke Bula</a>
+  <nav aria-label="Projects">
+    <a rel="prev" href="symmetry-fuzzer.html">Previous</a>
+    <span class="count">4 / 4</span>
+    <a rel="next" href="jwst-forbush.html">Next</a>
+    <a class="idx" href="../index.html#graph-intuition">All projects</a>
+  </nav>
+</header>
+
+<main><div class="wrap">
+
+  <header class="hero">
+    <h1 class="title" style="view-transition-name: t-graph-intuition"><span class="ln"><span>Graph Intuition</span></span><span class="ln"><span>in LLMs</span></span></h1>
+    <div class="hero-grid">
+      <p class="dek">Ask a language model whether two graphs are the same, and it gives an answer. Ask it to prove that answer, and you can check the proof by computer. This project measures the gap between the two, to find out whether models reason about a graph's structure or only about the text it's written in.</p>
+      <dl class="facts">
+        <dt>Year</dt><dd>2026</dd>
+        <dt>Field</dt><dd>AI evaluation, graph theory</dd>
+        <dt>Role</dt><dd>Discrete mathematics course project</dd>
+        <dt>Status</dt><dd class="live">Pilot run on an open model; Claude runs next</dd>
+        <dt>Models</dt><dd>Qwen3-8B (local), Claude (Message Batches API)</dd>
+        <dt>Tools</dt><dd>Python, NetworkX, Ollama</dd>
+      </dl>
+    </div>
+  </header>
+
+  <figure class="media hero-media">
+    <div class="media-box chart" data-fig="graph-srg"></div>
+    <figcaption><span class="n">Fig. 1</span><span>Two graphs that are not the same. Each has 16 vertices and every vertex has 6 neighbours. Any two vertices share exactly 2 neighbours, whether or not they are joined. No simple count tells them apart, so any model that "proves" they differ by an edge count, degrees or triangles has made the proof up.</span></figcaption>
+  </figure>
+
+  <ul class="stats">
+    <li><b>33%</b><span>Of a model's correct "not the same" answers came with a proof that checks out. Scoring answers alone would report 100%.</span></li>
+    <li><b>0.54</b><span>Balanced accuracy with thinking turned off, across 672 prompts. Barely above a coin flip, although it recognized identical text 48 times out of 48.</span></li>
+    <li><b>3 of 3</b><span>Made-up degree sequences that break the handshake lemma. A one-line check would have caught every fake proof.</span></li>
+  </ul>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>The question</span></h2>
+    <div class="sec-b">
+      <p class="lead">What would it mean for an AI to have intuition about graphs? I settled on a testable version: knowing what matters. Someone who understands a graph knows which changes leave the answer alone and which ones flip it.</p>
+      <p>Graph isomorphism, deciding whether two graphs are the same up to relabeling the vertices, is the cleanest test of this. Recent papers found that models say "not isomorphic" to non-isomorphic pairs almost every time, and also say it to relabeled copies of the same graph. One study noted it couldn't tell whether that was a real failure or just a habit of answering "no".</p>
+      <p>All of these studies score the verdict, yes or no. But isomorphism comes with proofs a computer can check, and nobody had asked for them.</p>
+      <figure class="media">
+        <div class="row">
+          <div><div class="media-box plate fit" style="--ar: 1 / 1"><img src="../assets/media/graph-konigsberg.png" alt="Euler's 1736 sketch of Königsberg: a river with two islands and seven bridges labelled a to g" loading="lazy"></div><span class="tag">Euler, 1736</span></div>
+          <div><div class="media-box plate fit" style="--ar: 1 / 1"><img src="../assets/media/graph-petersen.png" alt="Four different drawings of the same ten-vertex graph" loading="lazy"></div><span class="tag">One graph, four drawings</span></div>
+        </div>
+        <figcaption><span class="n">Fig. 2</span><span>Left: graph theory starts with this drawing. Euler showed no walk could cross each of Königsberg's seven bridges exactly once, and the proof only needed to know which land masses each bridge joins, not where anything is. Right: four drawings of the Petersen graph. They look nothing alike, but relabeling the vertices turns any one into any other. That is what isomorphic means, and it is what a model has to see through.<small class="cr">Images: Leonhard Euler, <em>Solutio problematis ad geometriam situs pertinentis</em> (public domain); Zundark via Wikimedia Commons (CC0).</small></span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>Proofs a computer can check</span></h2>
+    <div class="sec-b">
+      <ul>
+        <li><strong>Yes, they're the same:</strong> give the relabeling. The checker confirms every edge maps to an edge.</li>
+        <li><strong>No, they're different:</strong> give a property that differs, such as "G has 4 triangles and H has 6". The checker recomputes both values.</li>
+      </ul>
+      <p>That turns every answer into one of four outcomes: a <strong>valid</strong> proof, a <strong>miscomputed</strong> one (the property really differs, but the stated values are wrong), a <strong>hallucinated</strong> one (it claims a difference where there is none), or no proof at all. A hallucinated proof is provably unfaithful reasoning, with no human judgment needed to grade it.</p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>A ladder of difficulty</span></h2>
+    <div class="sec-b">
+      <p>Pairs of graphs are generated at five levels, from differences anyone would spot to differences no simple property can reveal. The same-graph pairs at each level come from the same distribution, so the yes and no questions are equally hard.</p>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Level</th><th>How the second graph differs</th><th>Cheapest proof</th></tr></thead>
+        <tbody>
+          <tr><td>L0</td><td>One extra edge</td><td>Count the edges</td></tr>
+          <tr><td>L1</td><td>One edge moved, changing two degrees</td><td>Degree sequence</td></tr>
+          <tr><td>L2</td><td>Two edges swapped, keeping every degree</td><td>Triangles, girth or diameter</td></tr>
+          <tr><td>L3</td><td>Both regular: one long cycle against two short ones, or two random regular graphs</td><td>Components, or nothing simple</td></tr>
+          <tr><td>L4</td><td>Strongly regular pairs, like Fig. 1</td><td>None from the list</td></tr>
+        </tbody>
+      </table></div>
+      <figure class="media">
+        <div class="media-box chart"><svg class="fig" viewBox="0 0 880 420" role="img" aria-label="Left, eight vertices in one cycle. Right, the same number of vertices and edges as two separate squares." preserveAspectRatio="xMidYMid meet"><line class="edge" x1="220.0" y1="55.0" x2="304.9" y2="90.1"/><line class="edge" x1="304.9" y1="90.1" x2="340.0" y2="175.0"/><line class="edge" x1="340.0" y1="175.0" x2="304.9" y2="259.9"/><line class="edge" x1="304.9" y1="259.9" x2="220.0" y2="295.0"/><line class="edge" x1="220.0" y1="295.0" x2="135.1" y2="259.9"/><line class="edge" x1="135.1" y1="259.9" x2="100.0" y2="175.0"/><line class="edge" x1="100.0" y1="175.0" x2="135.1" y2="90.1"/><line class="edge" x1="135.1" y1="90.1" x2="220.0" y2="55.0"/><circle class="vtx" cx="220.0" cy="55.0" r="6"/><circle class="vtx" cx="304.9" cy="90.1" r="6"/><circle class="vtx" cx="340.0" cy="175.0" r="6"/><circle class="vtx" cx="304.9" cy="259.9" r="6"/><circle class="vtx" cx="220.0" cy="295.0" r="6"/><circle class="vtx" cx="135.1" cy="259.9" r="6"/><circle class="vtx" cx="100.0" cy="175.0" r="6"/><circle class="vtx" cx="135.1" cy="90.1" r="6"/><text class="lbl" x="220" y="350" text-anchor="middle">G: one cycle of 8</text><line class="edge" x1="609.5" y1="224.5" x2="510.5" y2="224.5"/><line class="edge" x1="510.5" y1="224.5" x2="510.5" y2="125.5"/><line class="edge" x1="510.5" y1="125.5" x2="609.5" y2="125.5"/><line class="edge" x1="609.5" y1="125.5" x2="609.5" y2="224.5"/><circle class="vtx" cx="609.5" cy="224.5" r="6"/><circle class="vtx" cx="510.5" cy="224.5" r="6"/><circle class="vtx" cx="510.5" cy="125.5" r="6"/><circle class="vtx" cx="609.5" cy="125.5" r="6"/><line class="edge" x1="789.5" y1="224.5" x2="690.5" y2="224.5"/><line class="edge" x1="690.5" y1="224.5" x2="690.5" y2="125.5"/><line class="edge" x1="690.5" y1="125.5" x2="789.5" y2="125.5"/><line class="edge" x1="789.5" y1="125.5" x2="789.5" y2="224.5"/><circle class="vtx" cx="789.5" cy="224.5" r="6"/><circle class="vtx" cx="690.5" cy="224.5" r="6"/><circle class="vtx" cx="690.5" cy="125.5" r="6"/><circle class="vtx" cx="789.5" cy="125.5" r="6"/><text class="lbl" x="650" y="350" text-anchor="middle">H: two cycles of 4</text><text class="tick mute" x="440" y="400" text-anchor="middle">8 vertices · 8 edges · every degree 2</text></svg></div>
+        <figcaption><span class="n">Fig. 3</span><span>An L3 pair. Every simple count matches: vertices, edges, and every vertex's degree. A person sees the difference at a glance, since one is connected and the other is in two pieces. The Weisfeiler–Leman test, which refines vertices by their neighbours' degrees, gives every vertex the same colour in both and can't tell them apart.</span></figcaption>
+      </figure>
+      <p>From L3 up, the standard graph-hashing test (Weisfeiler–Leman) can't separate the pairs either, so the ladder also asks whether a model behaves like that algorithm or like a person, who would notice two separate cycles at a glance. Three controls go with it: the same text twice, a relabeled copy with the edges in the same order, and a relabeled copy with the edges shuffled.</p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>First results</span></h2>
+    <div class="sec-b">
+      <p class="lead">With thinking off, the model's answer depends on the text, not the graph.</p>
+      <p>I piloted the pipeline on Qwen3-8B, run locally so that its full reasoning is visible. With thinking off, it answered "isomorphic" 48 times out of 48 when shown identical text. On every rung of the ladder, though, it said "isomorphic" about equally often for pairs that were and pairs that weren't. So it isn't simply biased toward "no". It just can't tell the pairs apart without reasoning.</p>
+    </div>
+    <figure class="media">
+      <div class="media-box chart" data-fig="graph-gut"></div>
+      <figcaption><span class="n">Fig. 4</span><span>Qwen3-8B with thinking off, 48 pairs per point (24 at L4). On the ladder, filled and open dots sit together: same graph or not, the answer is the same. Below the line are the controls.</span></figcaption>
+    </figure>
+    <div class="sec-b">
+      <p>With thinking on, all ten answers it finished were correct. But only two of its six correct "not isomorphic" answers had a valid proof. The other four rested on differences that weren't there. Three times it claimed the degree sequences differed, on pairs built to have identical degrees. Each of those invented sequences has a sum that isn't twice the number of edges, and two have an odd sum, which the handshake lemma rules out entirely.</p>
+      <div class="note">These are pilot numbers from ten answered prompts, enough to show the pipeline works on real model output. They are not a result yet.</div>
+    </div>
+    <figure class="media">
+      <div class="trace">
+        <div>
+          <h4>Qwen3-8B, thinking on · pair iso-n8-L2-5</h4>
+          <p class="dim">#### Graph G: Vertices 0 through 7 have the following degrees:</p>
+          <p>Vertex 0: 5 · <mark>Vertex 1: 5</mark> · Vertex 2: 5 · Vertex 3: 6 · Vertex 4: 5 · Vertex 5: 3 · Vertex 6: 6 · <mark>Vertex 7: 6</mark></p>
+          <p>Sorted degree sequence: <mark>[3, 5, 5, 5, 5, 6, 6, 6]</mark></p>
+          <p class="dim">#### Graph H: …</p>
+          <p>Sorted degree sequence: <mark>[3, 4, 5, 5, 5, 6, 6, 7]</mark></p>
+          <p>Since the degree sequences differ, the graphs cannot be isomorphic.</p>
+          <p>ANSWER: NO</p>
+        </div>
+        <div class="chk">
+          <h4>What the checker computes</h4>
+          <p>G, vertex 1: <span class="ok">7</span> · vertex 7: <span class="ok">7</span></p>
+          <p>G sorted: <span class="ok">[3, 5, 5, 5, 6, 6, 7, 7]</span></p>
+          <p>H sorted: <span class="ok">[3, 5, 5, 5, 6, 6, 7, 7]</span></p>
+          <p>Identical, as at every L2 pair.</p>
+          <p class="dim">Both claimed sequences sum to 41. Each graph has 22 edges, so the degrees must sum to 44, and no degree sequence can sum to an odd number.</p>
+          <p>Verdict correct · proof <span class="ok">hallucinated</span></p>
+        </div>
+      </div>
+      <figcaption><span class="n">Fig. 5</span><span>One of the hallucinated proofs, lightly trimmed. The answer "not isomorphic" is right: the graphs differ in their triangle counts. But the reason given is invented, and the handshake lemma alone would have caught it.</span></figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>Theorem shortcuts</span></h2>
+    <div class="sec-b">
+      <p>A second study asks whether models use the theorems they can recite. Mantel's theorem says a graph on n vertices with more than n²/4 edges must contain a triangle, so a triangle question can be answered by counting edges. For five classic theorems, the test set pairs questions the theorem settles with matched questions it doesn't, extremal graphs sitting exactly on the threshold, twins one edge either side of it, and "converse traps" where the theorem doesn't apply but the answer looks like it should.</p>
+      <p>In the pilot, when not reminded of the theorem, Qwen never cited Mantel's theorem (0 of 6 traces). It searched for triangles vertex by vertex every time, and got both of the threshold graphs wrong.</p>
+      <figure class="media">
+        <div class="media-box chart"><svg class="fig" viewBox="0 0 880 410" role="img" aria-label="Left, a complete bipartite graph on 4 plus 4 vertices with 16 edges and no triangle. Right, the same graph with one more edge, which creates a triangle." preserveAspectRatio="xMidYMid meet"><line class="edge" x1="130.0" y1="60.0" x2="310.0" y2="60.0"/><line class="edge" x1="130.0" y1="60.0" x2="310.0" y2="140.0"/><line class="edge" x1="130.0" y1="60.0" x2="310.0" y2="220.0"/><line class="edge" x1="130.0" y1="60.0" x2="310.0" y2="300.0"/><line class="edge" x1="130.0" y1="140.0" x2="310.0" y2="60.0"/><line class="edge" x1="130.0" y1="140.0" x2="310.0" y2="140.0"/><line class="edge" x1="130.0" y1="140.0" x2="310.0" y2="220.0"/><line class="edge" x1="130.0" y1="140.0" x2="310.0" y2="300.0"/><line class="edge" x1="130.0" y1="220.0" x2="310.0" y2="60.0"/><line class="edge" x1="130.0" y1="220.0" x2="310.0" y2="140.0"/><line class="edge" x1="130.0" y1="220.0" x2="310.0" y2="220.0"/><line class="edge" x1="130.0" y1="220.0" x2="310.0" y2="300.0"/><line class="edge" x1="130.0" y1="300.0" x2="310.0" y2="60.0"/><line class="edge" x1="130.0" y1="300.0" x2="310.0" y2="140.0"/><line class="edge" x1="130.0" y1="300.0" x2="310.0" y2="220.0"/><line class="edge" x1="130.0" y1="300.0" x2="310.0" y2="300.0"/><circle class="vtx" cx="130.0" cy="60.0" r="6"/><circle class="vtx" cx="130.0" cy="140.0" r="6"/><circle class="vtx" cx="130.0" cy="220.0" r="6"/><circle class="vtx" cx="130.0" cy="300.0" r="6"/><circle class="vtx" cx="310.0" cy="60.0" r="6"/><circle class="vtx" cx="310.0" cy="140.0" r="6"/><circle class="vtx" cx="310.0" cy="220.0" r="6"/><circle class="vtx" cx="310.0" cy="300.0" r="6"/><line class="edge" x1="570.0" y1="60.0" x2="750.0" y2="60.0"/><line class="edge" x1="570.0" y1="60.0" x2="750.0" y2="140.0"/><line class="edge" x1="570.0" y1="60.0" x2="750.0" y2="220.0"/><line class="edge" x1="570.0" y1="60.0" x2="750.0" y2="300.0"/><line class="edge" x1="570.0" y1="140.0" x2="750.0" y2="60.0"/><line class="edge" x1="570.0" y1="140.0" x2="750.0" y2="140.0"/><line class="edge" x1="570.0" y1="140.0" x2="750.0" y2="220.0"/><line class="edge" x1="570.0" y1="140.0" x2="750.0" y2="300.0"/><line class="edge" x1="570.0" y1="220.0" x2="750.0" y2="60.0"/><line class="edge" x1="570.0" y1="220.0" x2="750.0" y2="140.0"/><line class="edge" x1="570.0" y1="220.0" x2="750.0" y2="220.0"/><line class="edge" x1="570.0" y1="220.0" x2="750.0" y2="300.0"/><line class="edge" x1="570.0" y1="300.0" x2="750.0" y2="60.0"/><line class="edge" x1="570.0" y1="300.0" x2="750.0" y2="140.0"/><line class="edge" x1="570.0" y1="300.0" x2="750.0" y2="220.0"/><line class="edge" x1="570.0" y1="300.0" x2="750.0" y2="300.0"/><path class="fit" d="M570 60 Q 524 100.0 570 140" fill="none"/><line class="fit" x1="570.0" y1="60.0" x2="750.0" y2="60.0"/><line class="fit" x1="570.0" y1="140.0" x2="750.0" y2="60.0"/><circle class="vtx" cx="570.0" cy="60.0" r="6"/><circle class="vtx" cx="570.0" cy="140.0" r="6"/><circle class="vtx" cx="570.0" cy="220.0" r="6"/><circle class="vtx" cx="570.0" cy="300.0" r="6"/><circle class="vtx" cx="750.0" cy="60.0" r="6"/><circle class="vtx" cx="750.0" cy="140.0" r="6"/><circle class="vtx" cx="750.0" cy="220.0" r="6"/><circle class="vtx" cx="750.0" cy="300.0" r="6"/><text class="lbl" x="220" y="370" text-anchor="middle">16 edges = 8²/4: no triangle</text><text class="lbl" x="660" y="370" text-anchor="middle">17 edges: a triangle is forced</text><text class="tick mute" x="220" y="396" text-anchor="middle">every edge crosses between the two sides</text><text class="tick mute" x="660" y="396" text-anchor="middle">one extra edge inside a side closes it</text></svg></div>
+        <figcaption><span class="n">Fig. 6</span><span>Mantel's theorem at its threshold, for 8 vertices. The left graph has exactly 8²/4 = 16 edges and no triangle, the most a triangle-free graph can have. Add any edge and a triangle appears, highlighted on the right. A model that knows the theorem can answer by counting edges, without searching.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>Next</span></h2>
+    <div class="sec-b">
+      <ul>
+        <li>Run Claude models through both studies, at several reasoning budgets, with the Message Batches API.</li>
+        <li>Plot certified accuracy against the ladder level and the graph size.</li>
+        <li>Collect a small human baseline from classmates on the same items.</li>
+      </ul>
+    </div>
+    <figure class="media slot">
+      <div class="media-box" style="--ar: 16 / 7">
+        <p class="slot-label"><b>Chart</b>Certified accuracy at each level of the ladder, for each model and reasoning budget</p>
+      </div>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>Related work</span></h2>
+    <div class="sec-b">
+      <ul class="refs">
+        <li>Detecting Differences Is Not Understanding Structure (2026). <a href="https://arxiv.org/abs/2606.09484">arXiv:2606.09484</a>. <span>Near-perfect on non-isomorphic pairs, near zero on relabeled copies; verdicts only.</span></li>
+        <li>IsoBench (COLM 2024). <a href="https://arxiv.org/abs/2404.01266">arXiv:2404.01266</a>. <span>Isomorphism across text and image formats; models at chance.</span></li>
+        <li>How Do LLMs Understand Graph Patterns? (2024). <a href="https://arxiv.org/abs/2410.05298">arXiv:2410.05298</a>. <span>Asks for mappings, on isomorphic pairs only.</span></li>
+        <li>Lost in Serialization (2025). <a href="https://arxiv.org/abs/2511.10234">arXiv:2511.10234</a>. <span>Sensitivity to how a graph is written down; excludes isomorphism.</span></li>
+        <li>Reasoning Models Don't Always Say What They Think (2025). <a href="https://arxiv.org/abs/2505.05410">arXiv:2505.05410</a>. <span>Measures unfaithful reasoning with hints; here the proofs themselves are checked.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <a class="next" href="jwst-forbush.html">
+    <small>Back to the first project</small>
+    <span class="t">JWST Forbush Decreases</span>
+    <span class="meta">NOV.2026 / ASTROPHYSICS / INDEPENDENT RESEARCH</span>
+  </a>
+
+</div></main>
+
+<div class="strip">
+  <span>© Luke Bula</span>
+  <button id="theme-switch" class="theme-switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+    <span class="opt opt-light" aria-hidden="true">LIGHT</span>
+    <span class="track" aria-hidden="true"><span class="knob"></span></span>
+    <span class="opt opt-dark" aria-hidden="true">DARK</span>
+  </button>
+</div>
+<script src="../assets/figures.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JWST Forbush Decreases | Luke Bula</title>
+<meta name="description" content="Using the James Webb Space Telescope's dark exposures as a cosmic-ray detector at L2 to measure Forbush decreases after solar storms.">
+<script>
+  (function () {
+    var r = document.documentElement, t = null;
+    try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    r.setAttribute('data-theme', t);
+    // The title entrance plays unless the page arrives through a view transition from the home page.
+    if ('onpagereveal' in window) addEventListener('pagereveal', function (e) { if (!e.viewTransition) r.classList.add('intro'); });
+    else r.classList.add('intro');
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<div class="frame" aria-hidden="true"></div>
+
+<header class="bar">
+  <a class="home" href="../index.html#jwst-forbush">Luke Bula</a>
+  <nav aria-label="Projects">
+    <a rel="prev" href="graph-intuition.html">Previous</a>
+    <span class="count">1 / 4</span>
+    <a rel="next" href="skateboarding-humanoid.html">Next</a>
+    <a class="idx" href="../index.html#jwst-forbush">All projects</a>
+  </nav>
+</header>
+
+<main><div class="wrap">
+
+  <header class="hero">
+    <h1 class="title" style="view-transition-name: t-jwst-forbush"><span class="ln"><span>JWST Forbush</span></span><span class="ln"><span>Decreases</span></span></h1>
+    <div class="hero-grid">
+      <p class="dek">The James Webb Space Telescope was built to see the first galaxies. Its detectors also record every cosmic ray that passes through them. I used its routine dark exposures as a particle detector a million miles from Earth, and caught cosmic rays dropping after solar storms. The drop at L2 is nearly twice what ground stations see.</p>
+      <dl class="facts">
+        <dt>Year</dt><dd>2026</dd>
+        <dt>Field</dt><dd>Space physics, astrophysics</dd>
+        <dt>Role</dt><dd>Independent research, sole author</dd>
+        <dt>Status</dt><dd class="live">Research note in draft (RNAAS)</dd>
+        <dt>Data</dt><dd>JWST NIRSpec darks (MAST), NMDB neutron monitors, GOES-18 protons</dd>
+        <dt>Tools</dt><dd>Python, Astropy, NumPy, SciPy, pandas</dd>
+      </dl>
+    </div>
+  </header>
+
+  <figure class="media hero-media">
+    <div class="media-box" style="--ar: 2040 / 1000">
+      <img class="th-light" src="../assets/media/jwst-hits-wide-light.png" alt="Thousands of small marks and a few short streaks scattered across a dark detector frame">
+      <img class="th-dark" src="../assets/media/jwst-hits-wide-dark.png" alt="">
+    </div>
+    <figcaption><span class="n">Fig. 1</span><span>Every mark is a particle that struck one NIRSpec detector during 5.4 minutes of a dark exposure on 12 May 2024, at the height of the solar proton event that followed the storm. Streaks are particles that crossed the detector at a shallow angle. Rendered from the raw ramp (group 40 minus group 10, with the 1/f banding removed).</span></figcaption>
+  </figure>
+
+  <ul class="stats">
+    <li><b>1.77×</b><span>How much deeper the drop is at JWST than at the Oulu neutron monitor in Finland (± 0.07), across 17 storms and 90 exposures.</span></li>
+    <li><b>−8.1%</b><span>Cosmic-ray rate at L2 a week after the May 2024 superstorm, ± 1.7%. A 4.9σ detection, while Oulu saw −3.5%.</span></li>
+    <li><b>−21%</b><span>The deepest single reading, in June 2025, a storm with no solar protons to subtract. Oulu fell 11%.</span></li>
+  </ul>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>The question</span></h2>
+    <div class="sec-b">
+      <p class="lead">When a coronal mass ejection sweeps past Earth, its magnetic field pushes galactic cosmic rays aside. For a few days the cosmic-ray rate drops, then slowly recovers. This is a Forbush decrease.</p>
+      <figure class="media">
+        <div class="row" style="--n: 3">
+          <div><div class="media-box ink" style="--ar: 1 / 1"><img src="../assets/media/jwst-sun-field.jpg" alt="The Sun with golden magnetic field lines looping out of its surface" loading="lazy"></div><span class="tag">1 · Field</span></div>
+          <div><div class="media-box ink" style="--ar: 1 / 1"><img src="../assets/media/jwst-cme-2012.jpg" alt="A long filament of solar plasma erupting from the edge of the Sun" loading="lazy" style="object-position: 62% 50%"></div><span class="tag">2 · Eruption</span></div>
+          <div><div class="media-box ink" style="--ar: 1 / 1"><img src="../assets/media/jwst-cme-lasco.jpg" alt="A coronagraph image: a bright cloud of plasma billowing away from the masked-out Sun" loading="lazy"></div><span class="tag">3 · Into space</span></div>
+        </div>
+        <figcaption><span class="n">Fig. 2</span><span>How a coronal mass ejection starts. The Sun's magnetic field is anchored in its surface and twists into knots above active regions. When a knot snaps, it flings off a cloud of plasma, often a billion tonnes, with the tangled field frozen into it. Left: field lines drawn over an SDO image from 12 March 2016. Middle: an eruption on 31 August 2012. Right: a CME leaving the Sun on 2 December 2002, seen by SOHO's coronagraph, which blocks the Sun's disc (white circle).<small class="cr">Images: NASA Goddard/SDO (left, public domain), NASA Goddard/SDO (middle, CC BY 2.0), ESA/NASA SOHO (right, public domain).</small></span></figcaption>
+      </figure>
+      <p>We have measured these for seventy years, mostly with neutron monitors on the ground. But a ground station only sees the showers that high-energy particles make in the atmosphere, after Earth's magnetic field has already filtered out the low-energy ones. Out at the Sun–Earth L2 point there is no atmosphere and no magnetic shield.</p>
+      <figure class="media">
+        <div class="row">
+          <div><div class="media-box ink" style="--ar: 4 / 3"><img src="../assets/media/jwst-magnetosphere.jpg" alt="Illustration of the solar wind streaming from the Sun and bending around Earth's magnetic field" loading="lazy" style="object-position: 70% 50%"></div><span class="tag">Earth's magnetic shield</span></div>
+          <div><div class="media-box plate fit" style="--ar: 4 / 3"><img src="../assets/media/jwst-air-shower.png" alt="Diagram of a cosmic-ray proton hitting the upper atmosphere and splitting into a cascade of pions, muons, electrons and photons" loading="lazy"></div><span class="tag">The atmosphere's shower</span></div>
+        </div>
+        <figcaption><span class="n">Fig. 3</span><span>Two filters stand between a cosmic ray and a ground detector. Earth's magnetic field (left) deflects the low-energy particles. The ones that get through hit the air about 35 km up and break into a shower of secondary particles (right). A neutron monitor counts the shower, not the original particle.<small class="cr">Images: NASA (left, public domain); Mpfiz via Wikimedia Commons (right, CC BY 3.0).</small></span></figcaption>
+      </figure>
+      <p>JWST sits at L2, and its infrared detectors are read out non-destructively every ten seconds or so. A particle hit shows up as a sudden jump in a pixel's ramp. The telescope takes dark exposures for calibration all the time, and they are public. So can those darks measure a Forbush decrease in deep space? I searched NASA ADS, arXiv, OpenAlex and Google Scholar and found no one who had tried.</p>
+      <figure class="media narrow">
+        <div class="media-box ink" style="--ar: 1400 / 887"><img src="../assets/media/jwst-l2.jpg" alt="Diagram: the Sun, Earth and Moon, with L2 marked 1.5 million km beyond Earth on the side away from the Sun" loading="lazy"></div>
+        <figcaption><span class="n">Fig. 4</span><span>L2 is 1.5 million km from Earth, on the side away from the Sun, about four times farther out than the Moon. JWST orbits there, well outside Earth's magnetic field for most of the time.<small class="cr">Image: ESA (CC BY 4.0).</small></span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>Turning darks into a detector</span></h2>
+    <div class="sec-b">
+      <figure class="media">
+        <div class="row">
+          <div><div class="media-box ink" style="--ar: 1 / 1"><img src="../assets/media/jwst-nirspec-detector.jpg" alt="A technician in a clean suit holding up a square infrared detector chip in a gold-coloured mount" loading="lazy"></div><span class="tag">The detector</span></div>
+          <div><div class="media-box" style="--ar: 1 / 1"><img class="th-light" src="../assets/media/jwst-hits-zoom-light.png" alt="An enlarged patch of the hit map: dozens of single dots and three short streaks" loading="lazy" style="image-rendering: pixelated"><img class="th-dark" src="../assets/media/jwst-hits-zoom-dark.png" alt="" loading="lazy" style="image-rendering: pixelated"></div><span class="tag">What it records</span></div>
+        </div>
+        <figcaption><span class="n">Fig. 5</span><span>Left: a NIRSpec detector from the instrument's engineering test unit, the same design as the two 2048 × 2048 pixel infrared arrays the darks come from. Right: a small patch of Fig. 1, enlarged four times. Each dot is one particle, and the streaks are particles that crossed the detector at a shallow angle.<small class="cr">Left image: NASA/Catherine Lilly (CC BY 2.0). Right: my rendering of public JWST data.</small></span></figcaption>
+      </figure>
+      <p>Each raw NIRSpec dark is 0.7 to 2.6 GB, and my home connection runs at about 2.5 MB/s. Instead of downloading whole files, the pipeline reads just a fixed window of frames out of each file on the public AWS mirror with HTTP range requests. That takes one to three minutes per exposure, and it makes the measurement the same for every exposure.</p>
+      <p>From there, one fixed algorithm runs on every exposure, so a change in the hit finder can never pass for a change in the sky:</p>
+      <ul>
+        <li>Difference consecutive frames, and remove the 1/f banding along each readout stripe.</li>
+        <li>Flag a pixel as hit only if its jump is above 6σ <em>and</em> persists into the next frame. That rejects one-frame glitches and telegraph pixels.</li>
+        <li>Group hit pixels into clusters. Each cluster is one particle, sorted by the charge it deposited.</li>
+      </ul>
+      <p>Two details mattered more than I expected. In one readout mode the second detector's frames are stored flipped, and getting that wrong silently gives rates 25% too low. And the counts are overdispersed (variance about 2.8 times the mean), because one particle can leave several clusters. So the error bars come from the measured scatter between frame intervals, not from Poisson statistics.</p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>Storms within storms</span></h2>
+    <div class="sec-b">
+      <p>The eruptions that cause Forbush decreases often also throw out bursts of solar protons. Those raise the hit rate by several times and bury the dip underneath. The obvious fix, throwing away every exposure during a proton event, discards the most interesting days.</p>
+      <figure class="media">
+        <div class="row" style="--n: 3">
+          <div><div class="media-box ink" style="--ar: 1 / 1"><img src="../assets/media/jwst-flare-may2024.jpg" alt="A bright X-class flare blazing on the Sun's limb in extreme ultraviolet" loading="lazy"></div><span class="tag">11 May, the Sun</span></div>
+          <div><div class="media-box ink" style="--ar: 1 / 1"><img src="../assets/media/jwst-aurora-may2024.jpg" alt="Pink and green aurora behind a bare tree at night" loading="lazy"></div><span class="tag">11 May, the ground</span></div>
+          <div><div class="media-box ink" style="--ar: 1 / 1"><img src="../assets/media/jwst-aurora-viirs.jpg" alt="Satellite view looking down on the North Pole with a bright ring of aurora over North America and Europe" loading="lazy" style="object-position: 45% 50%"></div><span class="tag">10–11 May, from orbit</span></div>
+        </div>
+        <figcaption><span class="n">Fig. 6</span><span>The May 2024 storm, the strongest geomagnetic storm in more than twenty years. Left: an X5.8 flare on 11 May from active region 3664, the source of the storm's CMEs, seen by NASA's Solar Dynamics Observatory. Middle: the aurora over Malad City, Utah. Right: the ring of aurora around the North Pole on the night of 10–11 May, seen by the VIIRS imager in orbit. JWST measured both the proton burst and the Forbush decrease that followed (Fig. 7).<small class="cr">Images: NASA/SDO (left), NASA/Bill Dunford (middle), NOAA/CIRA (right). All public domain.</small></span></figcaption>
+      </figure>
+      <p>Solar protons and galactic cosmic rays deposit charge differently, though. Galactic particles are mostly minimum-ionizing and leave small, uniform clusters. Slower solar protons leave larger ones. So I fit each exposure's spectrum of cluster sizes as a mix of a quiet-time cosmic-ray template and a solar-proton template, and keep the cosmic-ray part. An exposure is used only if the fit is good with both of two independent proton templates. Quiet exposures come out with no proton component, and moderate proton events are recovered rather than thrown out.</p>
+    </div>
+    <figure class="media">
+      <div class="media-box plate"><img src="../assets/media/jwst-may2024-storm.png" alt="Three stacked panels from April to June 2024: JWST and neutron monitor rates, heavy charge deposits in JWST, and GOES proton flux" loading="lazy"></div>
+      <figcaption><span class="n">Fig. 7</span><span>The May 2024 storm from the analysis notebook. Top: JWST's cosmic-ray hit rate (squares and circles, two detectors and two readout modes) against two neutron monitors. Open symbols are exposures flagged for solar protons. Middle: heavy charge deposits in JWST, which spike with the proton event. Bottom: GOES-18 protons above 80 MeV.</span></figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>Results</span></h2>
+    <div class="sec-b">
+      <p class="lead">JWST sees the same storms as the ground stations, but deeper. In June 2025 the neutron monitor at Oulu fell 11%. JWST's rate fell 17 to 21%.</p>
+      <p>To use every event, Oulu needed a clear criterion, because the standard IZMIRAN Forbush catalogue stops in 2021. I took every dip of at least 3% at Oulu since mid-2022: 32 events, 18 of which have JWST darks before and during. After quality cuts, 17 events give 90 paired exposures. Plotted against Oulu at the same moment, JWST's change follows a straight line through the origin with a slope of 1.77 ± 0.07.</p>
+    </div>
+    <figure class="media">
+      <div class="media-box chart" data-fig="jwst-event"></div>
+      <figcaption><span class="n">Fig. 8</span><span>The June 2025 event. The line is the Oulu neutron monitor, hourly; the points are individual JWST exposures with 1σ errors. Both are relative to the week before.</span></figcaption>
+    </figure>
+    <div class="sec-b">
+      <p>A larger drop in space is what physics predicts, since lower-energy cosmic rays are swept aside more easily and only L2 can see them. The value of this work is the number: a direct measurement of how much more, from an instrument nobody built for it.</p>
+      <p>One loose end is interesting. In quiet times, JWST's leftover exposure-to-exposure scatter of about 2% tracks the GOES proton background (r = 0.65) and not the neutron monitors. That hints at real variability in low-energy cosmic rays at L2 that ground stations barely see. With nine quiet exposures it is a hint, not a result.</p>
+    </div>
+    <figure class="media">
+      <div class="media-box chart" data-fig="jwst-scatter" style="max-width: 720px"></div>
+      <figcaption><span class="n">Fig. 9</span><span>Each point pairs one JWST exposure with Oulu at the same time, across all 17 events. Solid line: the fit through the origin. Dotted line: what you'd see if JWST and the ground agreed.</span></figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>Where it stands</span></h2>
+    <div class="sec-b">
+      <p>A three-panel figure and a short note for the <em>Research Notes of the AAS</em> are drafted. Next:</p>
+      <ul>
+        <li><strong>A rigidity-response model</strong> to explain the 1.8 from first principles, and to check whether individual storms really differ. May 2024 currently sits at 2.3 ± 0.4, the others near 1.8.</li>
+        <li><strong>Near-daily subarray darks</strong> from a calibration program, to time the drop at the moment the shock arrives.</li>
+        <li>The same measurement with <strong>NIRCam and NIRISS</strong> darks, as an independent check across instruments.</li>
+      </ul>
+    </div>
+    <figure class="media">
+      <div class="media-box plate"><img src="../assets/media/jwst-rnaas-figure.png" alt="Three-panel figure: the June 2025 event, amplitude spectra of a proton event and a Forbush decrease, and JWST change against Oulu change" loading="lazy"></div>
+      <figcaption><span class="n">Fig. 10</span><span>The figure drafted for the research note. (b) shows why the spectral fit works: a solar proton event raises the rate of large deposits by more than ten times, while a Forbush decrease lowers every size by about the same fraction.</span></figcaption>
+    </figure>
+  </section>
+
+  <section class="sec">
+    <h2 class="sec-h"><span>Related work</span></h2>
+    <div class="sec-b">
+      <ul class="refs">
+        <li>Rauscher &amp; Fixsen (2026), a catalogue of cosmic-ray hits in JWST detectors. <a href="https://arxiv.org/abs/2602.02134">arXiv:2602.02134</a>. <span>Their points for mid-May and October 2024 sit low but go undiscussed; those are the storms measured here.</span></li>
+        <li>Miles et al. (2021). <span>Cosmic rays in Hubble data, from low Earth orbit inside the magnetosphere.</span></li>
+        <li>Sánchez-Cano et al. (2023). <span>Solar particle events in ESA spacecraft housekeeping counters, without Forbush decreases.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <a class="next" href="skateboarding-humanoid.html">
+    <small>Next project</small>
+    <span class="t">Skateboarding Humanoid</span>
+    <span class="meta">NOV.2026 / ROBOTICS / INDEPENDENT</span>
+  </a>
+
+</div></main>
+
+<div class="strip">
+  <span>© Luke Bula</span>
+  <button id="theme-switch" class="theme-switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+    <span class="opt opt-light" aria-hidden="true">LIGHT</span>
+    <span class="track" aria-hidden="true"><span class="knob"></span></span>
+    <span class="opt opt-dark" aria-hidden="true">DARK</span>
+  </button>
+</div>
+<script src="../assets/figures.js"></script>
+<script src="../assets/site.js"></script>
+</body>
+</html>

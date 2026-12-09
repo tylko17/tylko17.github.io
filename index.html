@@ -1,0 +1,1150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luke Bula</title>
+<script>
+  // Pick the theme before first paint: the visitor's saved choice, else the system setting.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<script>
+// Projects in the right column, in scroll order.
+// title is the link text, link is the project page. slug names the page in the URL (index.html#slug brings that
+// project into focus) and pairs the title with the one on the project page for the view transition.
+// summary, stat and preview fill the card that follows the cursor while a title is hovered. preview is one of:
+//   { img: [lightSrc, darkSrc] }, { video: src, poster: src }, or { fig: name } (an SVG from assets/previews.js).
+const PROJECTS = [
+  { slug: 'jwst-forbush', title: 'JWST Forbush Decreases', date: 'NOV.2026', category: 'ASTROPHYSICS', role: 'INDEPENDENT RESEARCH', link: 'projects/jwst-forbush.html',
+    summary: 'Using the Webb telescope’s dark exposures as a cosmic-ray detector at L2. After solar storms, the drop there is 1.8 times deeper than on the ground.',
+    stat: '17 STORMS / 90 EXPOSURES / NOTE IN DRAFT',
+    preview: { img: ['assets/media/jwst-hits-peek-light.png', 'assets/media/jwst-hits-peek-dark.png'] } },
+  { slug: 'skateboarding-humanoid', title: 'Skateboarding Humanoid', date: 'NOV.2026', category: 'ROBOTICS', role: 'INDEPENDENT', link: 'projects/skateboarding-humanoid.html',
+    summary: 'A simulated Unitree G1 learning to ride a skateboard in MuJoCo, on the way to the first robot ollie.',
+    stat: 'MUJOCO / PPO FROM SCRATCH / 64% BALANCE',
+    preview: { video: 'assets/media/kickflip-balance.mp4', poster: 'assets/media/kickflip-balance.jpg' } },
+  { slug: 'symmetry-fuzzer', title: 'Symmetry Fuzzer', date: 'NOV.2026', category: 'SOFTWARE', role: 'INDEPENDENT', link: 'projects/symmetry-fuzzer.html',
+    summary: 'Finding physics bugs in GPU robot simulators by checking that moving, turning or mirroring the world changes nothing.',
+    stat: '9,000 CHECKS / 2 CANDIDATE BUGS',
+    preview: { fig: 'fuzz-strip-mini' } },
+  { slug: 'graph-intuition', title: 'Graph Intuition in LLMs', date: 'NOV.2026', category: 'AI RESEARCH', role: 'DISCRETE MATH PROJECT', link: 'projects/graph-intuition.html',
+    summary: 'Do language models reason about graphs, or about text? Asking them to prove their answers, then checking the proofs.',
+    stat: 'MACHINE-CHECKED PROOFS / 5-LEVEL LADDER',
+    preview: { fig: 'graph-srg-mini' } },
+];
+
+// The hover preview card. lerp: how quickly it catches up with the cursor each frame (1 = glued to it).
+// gap: space between the card and the left end of the hovered title (px). tilt: most it leans while moving (deg).
+const PEEK = { width: 340, lerp: 0.14, gap: 36, tilt: 3 };
+
+// Feel of the project scroller. Distances are in projects (1 = one step) unless marked.
+const SCROLLER = {
+  // The spring that pulls the next project into focus. With these values the title lands
+  // after about 400ms, overshoots by about 2%, and settles completely by about 760ms.
+  stiffness: 160,
+  damping: 24,
+  mass: 1.5,
+  rampMs: 120,          // the pull builds up over this long, so the motion starts gently (0 = plain spring)
+  // Look of the projects around the focused one: one step away, then each further step.
+  scale: 0.5, scaleFalloff: 0.88,
+  opacity: 0.3, opacityFalloff: 0.75,
+  blur: 1, blurStep: 0.5, blurMax: 2,     // px
+  gapActive: 0.5, gapRest: 0.45,           // space between titles, in title heights
+  // The meta line (date / category / role) under the focused project.
+  landAt: 0.03,         // the title has landed once it is this close to the focus point
+  metaDelayMs: 120,     // then the meta line fades in this much later
+  // Input.
+  wheelThreshold: 8,    // px of trackpad scrolling that counts as one step
+  wheelLockMs: 300,     // after a step, trackpad input is ignored this long
+  notchLockMs: 120,     // a mouse wheel has no momentum, so each notch is a step, at most one per this long
+  gestureGapMs: 180,    // a pause this long between wheel events starts a new gesture
+  riseRatio: 1.6,       // during trackpad inertia, an event this many times stronger than the
+  riseMin: 4,           //   last few (and at least this many px) is a new swipe, not momentum
+  keyLockMs: 200,
+  swipePx: 40,          // finger travel for one step on touch screens
+  nudge: 1.6,           // rubber band kick when stepping past either end (projects per second)
+  parallaxPx: 6,        // how far the background drifts while a project moves
+  // prefers-reduced-motion swaps the spring for a plain fade.
+  fadeOutMs: 150, fadeInMs: 220,
+};
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+:root, [data-theme="light"] { --bg: #ffffff; --fg: #1423B2; --line: #1423B2; color-scheme: light; }
+[data-theme="dark"] { --bg: #070B24; --fg: #DCE3FF; --line: #8FA2FF; color-scheme: dark; }
+/* Width of the border around the framed box, where the cloud chamber tracks show. */
+:root { --frame: clamp(12px, 2.25vw, 36px); --frame-bottom: max(var(--frame), 28px); }
+
+body { margin: 0; background: var(--bg); }
+a { color: var(--fg); text-decoration: none; }
+a:hover { opacity: 0.6; }
+a:focus-visible { outline: 2px solid var(--line); outline-offset: 3px; }
+
+.strip { position: absolute; left: var(--frame); right: var(--frame); bottom: 0; height: var(--frame-bottom); display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--line); z-index: 5; }
+
+.theme-switch { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 4px 0; border: 0; background: none; color: var(--line); font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em; cursor: pointer; }
+.theme-switch .opt { opacity: 0.45; }
+[data-theme="light"] .theme-switch .opt-light, [data-theme="dark"] .theme-switch .opt-dark { opacity: 1; }
+.theme-switch .track { position: relative; width: 26px; height: 14px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 7px; }
+.theme-switch .knob { position: absolute; left: 2px; top: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--line); transition: transform 0.2s ease; }
+[data-theme="dark"] .theme-switch .knob { transform: translateX(12px); }
+.theme-switch:hover .track { opacity: 0.6; }
+.theme-switch:focus-visible { outline: 2px solid var(--line); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .theme-switch .knob { transition: none; } }
+
+/* Page layout. The page itself never scrolls: wheel, keys and swipes step through the projects. */
+html, body { overscroll-behavior: none; }
+:root { --title: clamp(40px, calc(17.5px + 3.23vw), 64px); }
+.page { position: relative; height: 100vh; height: 100dvh; min-height: 420px; box-sizing: border-box; background: var(--bg); font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: var(--fg); overflow: hidden; overflow: clip; touch-action: pinch-zoom; }
+.content { --pad-y: 36px; --pad-x: 44px; position: absolute; left: calc(var(--frame) + 0.5px); top: calc(var(--frame) + 0.5px); right: calc(var(--frame) + 0.5px); bottom: calc(var(--frame-bottom) + 0.5px); box-sizing: border-box; padding: var(--pad-y) var(--pad-x); display: flex; justify-content: space-between; gap: 24px 40px; overflow: hidden; overflow: clip; z-index: 3; text-shadow: 0 0 10px var(--bg), 0 0 4px var(--bg), 0 0 2px var(--bg); }
+.intro { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
+.name { margin: 0; font-size: 64px; font-weight: 300; letter-spacing: -0.035em; line-height: 0.95; }
+.subtitle { font-size: 20px; line-height: 1.35; }
+
+/* Project scroller. It reaches the top and bottom edges of the box, where a gradient mask fades it out.
+   Each project's position, size, opacity and blur are set by the script from its distance to the focus. */
+.work { position: relative; flex: 1.25 1 calc(460px + var(--pad-x)); min-width: 0; margin: calc(-1 * var(--pad-y)) calc(-1 * var(--pad-x)) calc(-1 * var(--pad-y)) 0; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent); }
+.projects { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.proj { position: absolute; top: 0; right: var(--pad-x); width: max-content; max-width: calc(100% - var(--pad-x)); text-align: right; pointer-events: none; }
+.projects.is-moving .proj { will-change: transform, opacity; }
+.proj-title { display: block; pointer-events: auto; font-size: var(--title); font-weight: 300; letter-spacing: -0.03em; line-height: 1; text-wrap: balance; transition: opacity 0.3s ease; }
+.proj:not(.is-active) .proj-title:hover { opacity: 1; }
+.proj-meta { margin: 8px 0 0; font-size: 13px; font-weight: 700; opacity: 0; transform: translateY(5px); transition: opacity 0.24s ease, transform 0.24s ease; pointer-events: none; }
+.proj-meta.is-shown { opacity: 1; transform: none; transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+.progress { position: absolute; top: 50%; right: 14px; width: 1px; height: 120px; margin-top: -60px; pointer-events: none; }
+.progress::before { content: ''; position: absolute; inset: 0; background: var(--line); opacity: 0.22; }
+.progress-thumb { position: absolute; left: -0.5px; top: 0; width: 2px; background: var(--line); }
+@media (prefers-reduced-motion: reduce) {
+  .proj-title { transition: none; }
+  .proj-meta, .proj-meta.is-shown { transform: none; transition: opacity 0.2s ease; }
+}
+
+/* Clicking the focused project morphs its title into the project page's title (where the browser supports it). */
+@view-transition { navigation: auto; }
+::view-transition-group(*) { animation-duration: 0.7s; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* Hover preview: a card that trails the cursor to the left of the hovered title. It wipes open from the top,
+   its picture settles from a slight zoom, and switching titles cross-fades between projects. */
+.peek { --ease: cubic-bezier(0.16, 1, 0.3, 1); position: fixed; left: 0; top: 0; z-index: 4; width: 340px; pointer-events: none; background: var(--bg); border: 0.5px solid var(--line); color: var(--fg); font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; clip-path: inset(0 0 100% 0); transition: clip-path 0.35s cubic-bezier(0.7, 0, 0.84, 0); will-change: transform, clip-path; }
+.peek.is-on { clip-path: inset(0 0 0 0); transition: clip-path 0.6s var(--ease); }
+.peek-item { position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s ease; }
+.peek-item.is-current { position: relative; opacity: 1; transition: opacity 0.35s ease 0.05s; }
+.peek-media { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 0.5px solid var(--line); color: var(--line); background: var(--bg); }
+.peek-media > img, .peek-media > video, .peek-media > svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.12); transition: transform 1.2s var(--ease); }
+.peek-media > svg { box-sizing: border-box; padding: 14px 16px; }
+.peek.is-on .peek-item.is-current .peek-media > * { transform: none; }
+.peek-media .th-dark { display: none; }
+[data-theme="dark"] .peek-media .th-light { display: none; }
+[data-theme="dark"] .peek-media .th-dark { display: block; }
+.peek-text { padding: 14px 16px 16px; }
+.peek-sum { margin: 0; font-size: 14px; line-height: 1.42; }
+.peek-stat { margin: 12px 0 0; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.04em; opacity: 0.7; }
+.peek .fig { display: block; overflow: visible; }
+.peek .fig * { vector-effect: non-scaling-stroke; }
+.peek .fig .ax { stroke: currentColor; stroke-opacity: 0.5; stroke-width: 0.75; }
+.peek .fig .ln { fill: none; stroke: currentColor; stroke-opacity: 0.55; stroke-width: 1; }
+.peek .fig .pt { fill: currentColor; stroke: var(--bg); stroke-width: 1; }
+.peek .fig .pt.dim { fill-opacity: 0.3; stroke: none; }
+.peek .fig .fit { stroke: currentColor; stroke-width: 1; }
+.peek .fig .edge { stroke: currentColor; stroke-opacity: 0.55; stroke-width: 0.6; }
+.peek .fig .vtx { fill: var(--bg); stroke: currentColor; stroke-width: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .peek, .peek.is-on { transition: opacity 0.2s ease; clip-path: none; opacity: 0; }
+  .peek.is-on { opacity: 1; }
+  .peek-media > img, .peek-media > video, .peek-media > svg { transform: none; transition: none; }
+}
+
+/* Narrow screens: name on top, the scroller fills the rest of the box with its focus point in the middle. */
+@media (max-width: 820px) {
+  :root { --title: clamp(28px, 7.4vw, 48px); }
+  .content { --pad-y: 24px; --pad-x: 20px; flex-direction: column; justify-content: flex-start; gap: 0; }
+  .intro { flex: 0 0 auto; gap: 0; }
+  .name { font-size: clamp(40px, 12vw, 64px); }
+  .subtitle { font-size: 17px; }
+  .work { flex: 1 1 auto; min-height: 0; margin-top: 0; }
+  .progress { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <canvas data-chamber="1" aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; z-index: 0"></canvas>
+
+  <div data-box="1" style="position: absolute; left: var(--frame); top: var(--frame); right: var(--frame); bottom: var(--frame-bottom); box-sizing: border-box; background: var(--bg); border: 0.5px solid var(--line); overflow: hidden; z-index: 0">
+    <canvas data-wave="1" role="img" aria-label="Animated Lorenz attractor" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block"></canvas>
+  </div>
+
+  <div class="content">
+
+    <section class="intro">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <h1 class="name">Luke Bula</h1>
+        <span class="subtitle">Physics and computer science student at Yale University</span>
+        <span id="contact" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em">[EMAIL] / GITHUB / RESUME</span>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px">
+        <div style="display: flex; flex-direction: column; gap: 12px; max-width: 300px">
+        </div>
+      </div>
+    </section>
+
+    <!-- Filled from PROJECTS by the FocusScroller script. -->
+    <section id="work" class="work" aria-label="Projects"></section>
+  </div>
+
+  <!-- Hover preview, filled from PROJECTS by the Peek script. Mouse only; decorative, so hidden from screen readers. -->
+  <div class="peek" aria-hidden="true"></div>
+
+  <div class="strip">
+    <span>© Luke Bula</span>
+    <button id="theme-switch" class="theme-switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+      <span class="opt opt-light" aria-hidden="true">LIGHT</span>
+      <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      <span class="opt opt-dark" aria-hidden="true">DARK</span>
+    </button>
+  </div>
+</div>
+<script src="assets/previews.js"></script>
+<script>
+// Canvas colours per theme. pt is the Lorenz dot size in css px.
+const THEMES = {
+  light: { rgb: [20, 35, 178], pt: 1.2 },
+  dark: { rgb: [143, 162, 255], pt: 0.9 },
+};
+
+// Cloud chamber particle types. rate: tracks per second per 100,000 px² of visible border.
+// life: seconds to fade (min, max). I: opacity. diff, wisp: how fast a trail spreads and curls.
+// wl: length of the curls along the track (px). size: droplet size (css px).
+const TRACKS = {
+  alpha: { rate: 1.4, life: [1.6, 2.6], I: 0.55, diff: 2.6, wisp: 3, wl: [50, 110], size: 0.75 },
+  beta: { rate: 2.4, life: [1.2, 2.0], I: 0.55, diff: 1.1, wisp: 2.5, wl: [40, 90], size: 0.75 },
+  muon: { rate: 0.8, life: [1.8, 2.8], I: 0.55, diff: 1.3, wisp: 4, wl: [90, 220], size: 0.75 },
+};
+
+// Mouse interaction, after Bruno Imbrizi's "Interactive Particles with Three.js" (Codrops, 2019).
+// The cursor paints a soft trail into a small offscreen "touch texture". Each dot reads the trail where it
+// sits and moves that much in its own random direction, and also toward or away from the viewer, which
+// makes it bigger or smaller. So the plot bursts into a glittering cloud along the path and drifts back
+// together as the trail fades.
+// radius: size of each trail blob (css px). scatter: how far a dot moves where the trail is strongest (css px);
+//   each dot has its own random strength, so some go about twice as far and a few a little the other way.
+// depth: how much dots swell toward the viewer where the trail is strongest (0 = not at all; dots grow up to 4x).
+// life: how long a trail blob lasts (s); it grows for the first 30% of that, then fades.
+// speed: how far the cursor must move in one frame to paint at full strength (css px); slower moves paint fainter.
+const TOUCH = { radius: 80, scatter: 100, depth: 1.2, life: 2, speed: 8 };
+
+class DCLogic {}
+
+class Component extends DCLogic {
+  componentDidMount() {
+    this._reduce = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this._S = this.base();
+    this._gl = this.initGL();
+    try {
+      const el = document.querySelector('[data-wave]');
+      if (el && window.IntersectionObserver) {
+        this._io = new IntersectionObserver((es) => { this._vis = es[es.length - 1].isIntersecting; });
+        this._io.observe(el);
+      }
+    } catch (e) {}
+    const floop = () => {
+      const tt = this._reduce ? 0 : performance.now() / 1000;
+      if (!document.hidden && this._vis !== false && tt - (this._fl || 0) >= 0) { this._fl = tt; this.drawChamber(tt); }
+      this._fraf = requestAnimationFrame(floop);
+    };
+    this._fraf = requestAnimationFrame(floop);
+    this._t0 = performance.now();
+    const loop = () => {
+      const t = this._reduce ? 0 : (performance.now() - this._t0) / 1000;
+      if (!document.hidden && this._vis !== false && (t - (this._last || -1) >= 0 || this._reduce)) { this._last = t; this.draw(t); }
+      this._raf = requestAnimationFrame(loop);
+    };
+    this._raf = requestAnimationFrame(loop);
+  }
+  componentWillUnmount() { if (this._raf) cancelAnimationFrame(this._raf); if (this._fraf) cancelAnimationFrame(this._fraf); if (this._io) this._io.disconnect(); }
+  setTheme(name) {
+    this._theme = THEMES[name] || THEMES.light;
+    this._cDirty = true; // the Lorenz plot and the chamber read the theme when they draw
+  }
+  base() {
+    const s = 10, rho = 28, b = 8 / 3, h = 0.005;
+    let x = -8, y = -8, z = 27;
+    const pts = [];
+    for (let i = 0; i < 420000; i++) {
+      const a1 = s * (y - x), b1 = x * (rho - z) - y, c1 = x * y - b * z;
+      const x2 = x + h / 2 * a1, y2 = y + h / 2 * b1, z2 = z + h / 2 * c1;
+      const a2 = s * (y2 - x2), b2 = x2 * (rho - z2) - y2, c2 = x2 * y2 - b * z2;
+      const x3 = x + h / 2 * a2, y3 = y + h / 2 * b2, z3 = z + h / 2 * c2;
+      const a3 = s * (y3 - x3), b3 = x3 * (rho - z3) - y3, c3 = x3 * y3 - b * z3;
+      const x4 = x + h * a3, y4 = y + h * b3, z4 = z + h * c3;
+      const a4 = s * (y4 - x4), b4 = x4 * (rho - z4) - y4, c4 = x4 * y4 - b * z4;
+      x += h / 6 * (a1 + 2 * a2 + 2 * a3 + a4);
+      y += h / 6 * (b1 + 2 * b2 + 2 * b3 + b4);
+      z += h / 6 * (c1 + 2 * c2 + 2 * c3 + c4);
+      if (i > 600 && i % 3 === 0) pts.push(x, y, z);
+    }
+    return new Float32Array(pts);
+  }
+  // Cloud chamber in the border around the box. Each particle leaves a line of droplets
+  // that appears at once, then spreads, curls into wisps, drifts with the air and fades.
+  // Alphas are short and straight, betas wandering, cosmic muons long and straight.
+  // The mouse cursor is a radioactive source that sprays alphas.
+  drawChamber(now) {
+    const cv = document.querySelector('[data-chamber]');
+    const boxEl = document.querySelector('[data-box]');
+    if (!cv || !boxEl) return;
+    const r = cv.getBoundingClientRect();
+    const W = r.width, H = r.height;
+    if (W < 2 || H < 2) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    const resized = cv.width !== pw || cv.height !== ph;
+    if (resized) { cv.width = pw; cv.height = ph; }
+    // With reduced motion the chamber is a still snapshot, redrawn only when something changes.
+    if (this._reduce && this._tracks && !resized && !this._cDirty) return;
+    this._cDirty = false;
+    const br = boxEl.getBoundingClientRect();
+    const b = { x0: br.left - r.left, y0: br.top - r.top, x1: br.right - r.left, y1: br.bottom - r.top };
+    this._cbox = b; this._cW = W; this._cH = H;
+    const area = Math.max(1, W * H - Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0));
+    const wa = now * 0.05;
+    this._wind = [Math.cos(wa) * 3, Math.sin(wa) * 3 + 1];
+    if (!this._tracks) {
+      // Start mid-stream so the border is not empty on load.
+      this._tracks = [];
+      this._cLast = now;
+      for (const name in TRACKS) {
+        const K = TRACKS[name], n = Math.round(K.rate * area / 1e5 * (K.life[0] + K.life[1]) / 2);
+        for (let i = 0; i < n; i++) this.spawn(name, now - Math.random() * K.life[0]);
+      }
+    }
+    const dt = Math.min(0.1, Math.max(0, now - this._cLast));
+    this._cLast = now;
+    for (const name in TRACKS) {
+      let n = TRACKS[name].rate * area / 1e5 * dt;
+      while (Math.random() < n) { this.spawn(name, now); n -= 1; }
+    }
+    if (this._src && !this._reduce) {
+      let n = 5 * dt;
+      const sx = this._src[0] - r.left, sy = this._src[1] - r.top;
+      while (Math.random() < n) { this.spawn('alpha', now, sx + (Math.random() - 0.5) * 6, sy + (Math.random() - 0.5) * 6); n -= 1; }
+    }
+    if (this._burst) {
+      for (let i = 0; i < 9; i++) this.spawn('alpha', now, this._burst[0] - r.left + (Math.random() - 0.5) * 6, this._burst[1] - r.top + (Math.random() - 0.5) * 6);
+      this._burst = null;
+    }
+
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgb(' + (this._theme || THEMES.light).rgb.join(',') + ')';
+    const keep = [];
+    for (const tr of this._tracks) {
+      const age = now - tr.birth;
+      if (age >= tr.life) continue;
+      keep.push(tr);
+      if (age < 0) continue;
+      const f = age / tr.life;
+      const D = tr.diff * Math.sqrt(age), Wv = tr.wisp * Math.pow(age, 1.3);
+      const ox = tr.vx * age, oy = tr.vy * age, p1 = tr.ph + age * tr.ws, p2 = p1 * 1.7;
+      const grow = 1 + 0.3 * f, d = tr.d;
+      // Three paths so overlapping droplets stack up darker, like a dense track.
+      const P = [new Path2D(), new Path2D(), new Path2D()];
+      for (let i = 0, j = 0; i < d.length; i += 8, j++) {
+        const s = d[i + 4];
+        const wv = Wv * (Math.sin(s * tr.k + p1) + 0.5 * Math.sin(s * tr.k2 - p2));
+        const z = d[i + 7] * grow;
+        P[j % 3].rect(d[i] + d[i + 2] * wv + d[i + 5] * D + ox - z / 2, d[i + 1] + d[i + 3] * wv + d[i + 6] * D + oy - z / 2, z, z);
+      }
+      ctx.globalAlpha = tr.I * Math.min(1, age / 0.06) * (1 - f * f);
+      ctx.fill(P[0]); ctx.fill(P[1]); ctx.fill(P[2]);
+    }
+    ctx.globalAlpha = 1;
+    this._tracks = keep;
+  }
+  borderPoint() {
+    const b = this._cbox, W = this._cW, H = this._cH;
+    for (let i = 0; i < 50; i++) {
+      const x = Math.random() * W, y = Math.random() * H;
+      if (x < b.x0 + 8 || x > b.x1 - 8 || y < b.y0 + 8 || y > b.y1 - 8) return [x, y];
+    }
+    return [Math.random() * W, Math.random() * Math.max(1, b.y0)];
+  }
+  spawn(kind, birth, sx, sy) {
+    const K = TRACKS[kind], rnd = Math.random;
+    const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 2;
+    if (sx == null) [sx, sy] = this.borderPoint();
+    const b = this._cbox, W = this._cW, H = this._cH;
+    // Droplets deep under the box or far off screen can never be seen, so skip them.
+    const hid = (x, y) => (x > b.x0 + 22 && x < b.x1 - 22 && y > b.y0 + 22 && y < b.y1 - 22) || x < -30 || y < -30 || x > W + 30 || y > H + 30;
+    const d = []; // per droplet: x, y, normal x, normal y, distance along track, jitter x, jitter y, size
+    const walk = (x, y, a, L, step, turn, dens, width) => {
+      for (let s = 0; s < L; s += step) {
+        const f = s / L;
+        a += turn(f);
+        x += Math.cos(a) * step; y += Math.sin(a) * step;
+        if (hid(x, y)) continue;
+        const nx = -Math.sin(a), ny = Math.cos(a), w = width(f);
+        for (let m = dens(f); m > 0; m--) {
+          if (m < 1 && rnd() > m) break;
+          const o = gauss() * w;
+          d.push(x + nx * o, y + ny * o, nx, ny, s, gauss(), gauss(), K.size * (0.7 + 0.6 * rnd()));
+        }
+      }
+    };
+    const a = rnd() * 6.2832;
+    if (kind === 'alpha') {
+      // Short, straight and a little denser toward the end; sometimes a kink where it scatters off a nucleus.
+      const L = 45 + 65 * rnd();
+      const kink = rnd() < 0.25 ? (rnd() < 0.5 ? -1 : 1) * (0.2 + 0.4 * rnd()) : 0;
+      let kinked = false;
+      walk(sx, sy, a, L, 0.75, (f) => { if (kink && !kinked && f > 0.82) { kinked = true; return kink; } return 0; }, (f) => 0.9 + 0.7 * f, (f) => 0.3 + 0.35 * f);
+    } else if (kind === 'beta') {
+      // Thin and sparse, scattering more and more as the electron slows down.
+      const L = 120 + 300 * rnd(), sg = rnd() < 0.5 ? -1 : 1;
+      walk(sx, sy, a, L, 1.5, (f) => gauss() * (0.03 + 0.32 * f * f) + sg * 0.01 * f, () => 0.7, () => 0.3);
+    } else {
+      // Cosmic muon: long and dead straight, centred on the spawn point.
+      const L = 500 + 1100 * rnd(), c = Math.cos(a), sn = Math.sin(a);
+      walk(sx - c * L / 2, sy - sn * L / 2, a, L, 1.6, () => 0, () => 1.1, () => 0.35);
+      // Sometimes it knocks loose an electron: a short curly delta ray off the side.
+      if (rnd() < 0.35) {
+        const s0 = (rnd() - 0.5) * L * 0.6;
+        const da = a + (rnd() < 0.5 ? -1 : 1) * (0.7 + 0.8 * rnd());
+        walk(sx + c * s0, sy + sn * s0, da, 20 + 40 * rnd(), 1.2, (f) => gauss() * (0.12 + 0.4 * f), () => 0.6, () => 0.3);
+      }
+    }
+    if (!d.length) return;
+    const life = K.life[0] + (K.life[1] - K.life[0]) * rnd();
+    const wl = K.wl[0] + (K.wl[1] - K.wl[0]) * rnd();
+    const wind = this._wind || [0, 1];
+    this._tracks.push({
+      d: new Float32Array(d), birth, life, I: K.I, diff: K.diff, wisp: K.wisp,
+      k: 6.2832 / wl, k2: 6.2832 / (wl * 0.37), ph: rnd() * 6.2832, ws: 0.6 + 0.8 * rnd(),
+      vx: wind[0] + gauss() * 1.5, vy: wind[1] + gauss() * 1.5,
+    });
+  }
+  // GPU path for the Lorenz plot: the base points live in a vertex buffer and the
+  // vertex shader runs the same three RK4 steps per frame, so the CPU does almost nothing.
+  // Falls back to the canvas 2D path in draw() if WebGL is unavailable.
+  initGL() {
+    const cv = document.querySelector('[data-wave]');
+    if (!cv || !window.WebGLRenderingContext) return null;
+    let gl = null;
+    try { gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); } catch (e) {}
+    if (!gl) return null;
+    // Reading a texture in a vertex shader is optional in WebGL 1; without it the plot just isn't interactive.
+    const vtf = gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0;
+    const VS = `${vtf ? '#define TOUCH 1' : ''}
+      attribute vec3 p;
+      uniform vec3 k;     // sigma, rho, beta
+      uniform float h;
+      uniform vec2 rot;   // cos, sin of view angle
+      uniform vec3 view;  // centre x, centre y, scale (css px)
+      uniform vec2 res;   // canvas size (css px)
+      uniform float sz;   // square size (device px)
+      varying float vsz;  // this dot's square size (device px)
+      varying float vsp;  // this dot's sprite size (device px)
+      #ifdef TOUCH
+      uniform sampler2D touch; // the cursor's trail, red channel 0..1, over the whole canvas
+      uniform vec4 tf;    // on, scatter (css px), time (s), depth
+      #endif
+      float rnd(float n) { return fract(sin(n) * 43758.5453123); }
+      vec3 f(vec3 q) { return vec3(k.x * (q.y - q.x), q.x * (k.y - q.z) - q.y, q.x * q.y - k.z * q.z); }
+      void main() {
+        vec3 q = p;
+        for (int i = 0; i < 3; i++) {
+          vec3 a = f(q);
+          vec3 b = f(q + 0.5 * h * a);
+          vec3 c = f(q + 0.5 * h * b);
+          vec3 d = f(q + h * c);
+          q += h / 6.0 * (a + 2.0 * b + 2.0 * c + d);
+        }
+        vec2 s = vec2(view.x + (q.x * rot.x + q.y * rot.y) * view.z, view.y - (q.z - 25.0) * view.z);
+        // The touch: as in the tutorial, each dot moves along its own random angle by the trail's strength where
+        // it sits, times its own random amount (rndz) that wanders slowly over time. The tutorial also moves it
+        // toward the camera by the same amount; this plot is flat, so that shows as the dot growing instead.
+        float grow = 1.0;
+        #ifdef TOUCH
+        if (tf.x > 0.5) {
+          float t = texture2D(touch, s / res).r;
+          if (t > 0.0) {
+            float id = dot(p, vec3(12.9898, 78.233, 37.719));
+            float angle = rnd(id) * 6.28318;
+            float rndz = rnd(id + 1.7) + 0.7 * sin(tf.z * 0.6 + rnd(id + 3.1) * 6.28318);
+            s += vec2(cos(angle), sin(angle)) * t * tf.y * rndz;
+            grow = clamp(1.0 + t * tf.w * rndz, 0.6, 4.0);
+          }
+        }
+        #endif
+        gl_Position = vec4(s.x / res.x * 2.0 - 1.0, 1.0 - s.y / res.y * 2.0, 0.0, 1.0);
+        vsz = sz * grow;
+        vsp = ceil(vsz) + 2.0;
+        gl_PointSize = vsp;
+      }`;
+    // Each point is an antialiased square, like the canvas rect: coverage of this pixel by the square.
+    const FS = `
+      precision mediump float;
+      uniform vec4 col;
+      varying float vsz;  // square size (device px)
+      varying float vsp;  // sprite size (device px)
+      void main() {
+        vec2 d = (gl_PointCoord - 0.5) * vsp;
+        vec2 cov = clamp(min(d + 0.5, vec2(0.5 * vsz)) - max(d - 0.5, vec2(-0.5 * vsz)), 0.0, 1.0);
+        float a = col.a * cov.x * cov.y;
+        if (a <= 0.0) discard;
+        gl_FragColor = vec4(col.rgb * a, a);
+      }`;
+    const g = { gl, lost: false };
+    const setup = () => {
+      const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+      const pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
+      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+      gl.bindAttribLocation(pr, 0, 'p');
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return false;
+      gl.useProgram(pr);
+      g.u = {};
+      for (const n of ['k', 'h', 'rot', 'view', 'res', 'col', 'sz', 'touch', 'tf']) g.u[n] = gl.getUniformLocation(pr, n);
+      g.tex = null;
+      if (vtf) {
+        g.tex = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, g.tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+        gl.uniform1i(g.u.touch, 0);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, this._S, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      // One canvas fill paints overlapping squares once, so overlaps take the max instead of stacking.
+      gl.enable(gl.BLEND);
+      const mm = gl.getExtension('EXT_blend_minmax');
+      if (mm) { gl.blendEquation(mm.MAX_EXT); gl.blendFunc(gl.ONE, gl.ONE); }
+      else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.clearColor(0, 0, 0, 0);
+      g.n = this._S.length / 3;
+      return true;
+    };
+    if (gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1] < 8 || !setup()) {
+      // This canvas is now tied to WebGL; swap in a fresh one so the 2D fallback can draw.
+      cv.parentNode.replaceChild(cv.cloneNode(false), cv);
+      return null;
+    }
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); g.lost = true; });
+    cv.addEventListener('webglcontextrestored', () => { g.lost = !setup(); });
+    return g;
+  }
+  drawGL(pw, ph, dpr, s, rho, b, h, c, sn, sc, cx, cy) {
+    const g = this._gl, gl = g.gl, u = g.u;
+    const tm = this._theme || THEMES.light;
+    gl.viewport(0, 0, pw, ph);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform3f(u.k, s, rho, b);
+    gl.uniform1f(u.h, h);
+    gl.uniform2f(u.rot, c, sn);
+    gl.uniform3f(u.view, cx, cy, sc);
+    gl.uniform2f(u.res, pw / dpr, ph / dpr);
+    gl.uniform4f(u.col, tm.rgb[0] / 255, tm.rgb[1] / 255, tm.rgb[2] / 255, 0.28);
+    gl.uniform1f(u.sz, tm.pt * dpr);
+    const on = this.touchTexture(pw / dpr, ph / dpr);
+    gl.uniform4f(u.tf, on ? 1 : 0, TOUCH.scatter, (performance.now() / 1000) % 1000, TOUCH.depth);
+    gl.drawArrays(gl.POINTS, 0, g.n);
+  }
+  // The cursor, from pointer events (null when it leaves the page).
+  cursor(x, y) { this._src = x === null ? null : [x, y]; }
+  // The touch texture, as in the tutorial's TouchTexture class. Each frame the cursor's movement adds points to
+  // a trail. Each point grows over the first 30% of its life and fades over the rest (easeOutSine both ways),
+  // scaled by how fast the cursor was moving when it was added. The trail is drawn as soft white radial gradients
+  // on black into a canvas 64px tall and uploaded as a texture. Returns false when there is no trail.
+  touchTexture(W, H) {
+    const g = this._gl, gl = g.gl;
+    if (!g.tex) return false;
+    const now = performance.now() / 1000;
+    const trail = this._trail || (this._trail = []);
+    const r = document.querySelector('[data-wave]').getBoundingClientRect();
+    const src = this._reduce ? null : this._src;
+    const cur = src ? [src[0] - r.left, src[1] - r.top] : null;
+    const last = this._tLast;
+    if (cur && last) {
+      const dx = cur[0] - last[0], dy = cur[1] - last[1], d = Math.hypot(dx, dy);
+      if (d > 0.5 && d < 600) {
+        const force = Math.min((d / TOUCH.speed) ** 2, 1);
+        // A fast move covers a lot of ground in one frame; fill it in so the trail stays continuous.
+        const n = Math.max(1, Math.ceil(d / (TOUCH.radius * 0.25)));
+        for (let i = 1; i <= n; i++) trail.push({ x: last[0] + dx * i / n, y: last[1] + dy * i / n, t: now, force });
+      }
+    }
+    this._tLast = cur;
+    while (trail.length && now - trail[0].t > TOUCH.life) trail.shift();
+    if (trail.length > 800) trail.splice(0, trail.length - 800);
+    if (!trail.length && !this._tDirty) return false;
+    const th = 64, tw = Math.max(1, Math.round(th * W / H));
+    if (!this._tc) { this._tc = document.createElement('canvas'); this._tctx = this._tc.getContext('2d', { willReadFrequently: true }); } // CPU-side, so uploading it to WebGL is cheap
+    const tc = this._tc, ctx = this._tctx, k = th / H;
+    if (tc.width !== tw || tc.height !== th) { tc.width = tw; tc.height = th; }
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, tw, th);
+    const ease = (x) => Math.sin(x * Math.PI / 2);
+    for (const pt of trail) {
+      const f = (now - pt.t) / TOUCH.life;
+      const I = (f < 0.3 ? ease(f / 0.3) : ease(1 - (f - 0.3) / 0.7)) * pt.force;
+      const rad = TOUCH.radius * k * I;
+      if (rad < 0.2) continue;
+      const x = pt.x * k, y = pt.y * k;
+      const grd = ctx.createRadialGradient(x, y, rad * 0.25, x, y, rad);
+      grd.addColorStop(0, 'rgba(255, 255, 255, 0.2)');
+      grd.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, g.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
+    this._tDirty = trail.length > 0; // upload one last empty frame when the trail runs out
+    return trail.length > 0;
+  }
+  draw(t) {
+    const cv = document.querySelector('[data-wave]');
+    if (!cv) return;
+    const r = cv.getBoundingClientRect();
+    const W = r.width, H = r.height;
+    if (W < 2 || H < 2) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    const u = 0.5 + 0.5 * Math.sin(0.25 * t), v = 0.5 + 0.5 * Math.sin(0.17 * t + 1.3);
+    const s = 10 + (v - 0.5) * 1.0, rho = 28 + (u - 0.5) * 3, b = 8 / 3 + (v - 0.5) * 0.12, h = 0.0667;
+    const S = this._S, N = S.length / 3;
+    const th = 0.35 + (u - 0.5) * 0.3, c = Math.cos(th), sn = Math.sin(th);
+    const sc = 2.1 * Math.min(0.62 * W / 44, 0.88 * H / 52);
+    const cx = W * 0.32, cy = H * 0.56;
+    if (this._gl) { if (!this._gl.lost) this.drawGL(pw, ph, dpr, s, rho, b, h, c, sn, sc, cx, cy); return; }
+    const tm = this._theme || THEMES.light, q = tm.pt, q2 = q / 2;
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const path = new Path2D();
+    for (let i = 0; i < N; i++) {
+      let x = S[3 * i], y = S[3 * i + 1], z = S[3 * i + 2];
+      for (let k = 0; k < 3; k++) {
+        const a1 = s * (y - x), b1 = x * (rho - z) - y, c1 = x * y - b * z;
+        const x2 = x + h / 2 * a1, y2 = y + h / 2 * b1, z2 = z + h / 2 * c1;
+        const a2 = s * (y2 - x2), b2 = x2 * (rho - z2) - y2, c2 = x2 * y2 - b * z2;
+        const x3 = x + h / 2 * a2, y3 = y + h / 2 * b2, z3 = z + h / 2 * c2;
+        const a3 = s * (y3 - x3), b3 = x3 * (rho - z3) - y3, c3 = x3 * y3 - b * z3;
+        const x4 = x + h * a3, y4 = y + h * b3, z4 = z + h * c3;
+        const a4 = s * (y4 - x4), b4 = x4 * (rho - z4) - y4, c4 = x4 * y4 - b * z4;
+        x += h / 6 * (a1 + 2 * a2 + 2 * a3 + a4);
+        y += h / 6 * (b1 + 2 * b2 + 2 * b3 + b4);
+        z += h / 6 * (c1 + 2 * c2 + 2 * c3 + c4);
+      }
+      path.rect(cx + (x * c + y * sn) * sc - q2, cy - (z - 25) * sc - q2, q, q);
+    }
+    ctx.fillStyle = 'rgb(' + tm.rgb.join(',') + ')';
+    ctx.globalAlpha = 0.28;
+    ctx.fill(path);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// The project list in the right column, one project in focus at a time.
+// this.active (an index) is the single source of truth. this.p is where the motion is right now,
+// pulled toward active by a spring, and every project's offset, size, opacity and blur comes from
+// its distance to p. Wheel, trackpad, keys, swipes and clicks all just change active.
+class FocusScroller {
+  constructor(root, projects, cfg) {
+    this.root = root;
+    this.cfg = cfg;
+    this.N = projects.length;
+    this.active = 0;
+    this.p = 0;
+    this.v = 0;
+    this.t0 = -Infinity;
+    this.landed = true;
+    this.onDrift = null;
+    this.rm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+    this.tick = this.tick.bind(this);
+    this.build(projects);
+    this.measure();
+    this.render();
+    this.setState();
+    this._metaT = setTimeout(() => this.showMeta(), cfg.metaDelayMs);
+    this.bind();
+  }
+  get reduce() { return this.rm.matches; }
+
+  build(projects) {
+    const ol = document.createElement('ol');
+    ol.className = 'projects';
+    this.items = projects.map((pr, i) => {
+      const li = document.createElement('li');
+      li.className = 'proj';
+      const a = document.createElement('a');
+      a.className = 'proj-title';
+      a.href = pr.link || '#';
+      a.textContent = pr.title;
+      if (pr.slug) a.style.viewTransitionName = 't-' + pr.slug; // pairs with the title on the project page
+      const meta = document.createElement('p');
+      meta.className = 'proj-meta';
+      meta.textContent = [pr.date, pr.category, pr.role].filter(Boolean).join(' / ');
+      li.append(a, meta);
+      ol.append(li);
+      // Clicking a faded project brings it into focus. Only the focused one follows its link.
+      a.addEventListener('pointerdown', () => { this._downOn = i === this.active ? 'active' : 'idle'; });
+      a.addEventListener('click', (e) => {
+        const idle = i !== this.active || this._downOn === 'idle';
+        this._downOn = null;
+        if (idle) { e.preventDefault(); this.go(i); return; }
+        // Opening a project: note it in the URL, so coming back with the Back button lands on it again.
+        if (pr.slug) { try { history.replaceState(null, '', '#' + pr.slug); } catch (err) {} }
+      });
+      // Tabbing to a project brings it into focus too.
+      a.addEventListener('focus', () => { if (i !== this.active) this.go(i); });
+      return { li, a, meta };
+    });
+    const rail = document.createElement('div');
+    rail.className = 'progress';
+    rail.setAttribute('aria-hidden', 'true');
+    this.thumb = document.createElement('span');
+    this.thumb.className = 'progress-thumb';
+    this.thumb.style.height = (100 / this.N) + '%';
+    rail.append(this.thumb);
+    this.root.append(ol, rail);
+    this.ol = ol;
+  }
+
+  // Sizes at full scale. Transforms don't change offsetHeight, so this works mid-animation.
+  measure() {
+    const c = this.cfg;
+    this.vh = this.root.clientHeight;
+    this.h = [];
+    this.mh = [];
+    for (const it of this.items) {
+      const th = it.a.offsetHeight;
+      this.h.push(th);
+      this.mh.push(it.meta.offsetHeight + (parseFloat(getComputedStyle(it.meta).marginTop) || 0));
+      it.li.style.transformOrigin = '100% ' + th / 2 + 'px'; // scale about the title's right-hand centre
+    }
+    this.fs = parseFloat(getComputedStyle(this.items[0].a).fontSize) || 64;
+    // Look of a project 0, 1, 2... steps from the focus.
+    this.S = [1]; this.O = [1]; this.B = [0];
+    for (let k = 1; k <= this.N; k++) {
+      this.S.push(k === 1 ? c.scale : this.S[k - 1] * c.scaleFalloff);
+      this.O.push(k === 1 ? c.opacity : this.O[k - 1] * c.opacityFalloff);
+      this.B.push(Math.min(c.blurMax, k === 1 ? c.blur : this.B[k - 1] + c.blurStep));
+    }
+    this.L = [];
+    for (let n = 0; n < this.N; n++) this.L.push(this.layout(n));
+  }
+  // Linear between whole steps, so a project's look moves in lockstep with its position.
+  level(T, d) {
+    d = Math.abs(d);
+    const k = Math.min(Math.floor(d), T.length - 2);
+    return T[k] + (T[k + 1] - T[k]) * (d - k);
+  }
+  // Title centre of every project, relative to the middle of the column, when project n is in focus.
+  // The focused title and its meta line are centred together; the rest stack above and below.
+  layout(n) {
+    const c = this.cfg, h = this.h, g = this.fs, y = new Array(this.N);
+    const block = h[n] + this.mh[n];
+    y[n] = (h[n] - block) / 2;
+    let edge = y[n] - h[n] / 2 + block + c.gapActive * g;
+    for (let i = n + 1; i < this.N; i++) {
+      const s = this.S[i - n];
+      y[i] = edge + h[i] * s / 2;
+      edge += (h[i] + c.gapRest * g) * s;
+    }
+    edge = y[n] - h[n] / 2 - c.gapActive * g;
+    for (let i = n - 1; i >= 0; i--) {
+      const s = this.S[n - i];
+      y[i] = edge - h[i] * s / 2;
+      edge -= (h[i] + c.gapRest * g) * s;
+    }
+    return y;
+  }
+  render() {
+    const N = this.N, p = this.p;
+    // Blend the layouts for the whole steps either side of p (and extend past the ends for the rubber band).
+    const i0 = N > 1 ? Math.max(0, Math.min(N - 2, Math.floor(p))) : 0;
+    const A = this.L[i0], B = this.L[Math.min(N - 1, i0 + 1)], f = p - i0, mid = this.vh / 2;
+    for (let i = 0; i < N; i++) {
+      const it = this.items[i], d = i - p;
+      const y = A[i] + (B[i] - A[i]) * f;
+      const s = this.level(this.S, d), o = Math.max(0, this.level(this.O, d)), b = this.level(this.B, d);
+      it.li.style.transform = 'translate3d(0,' + (mid + y - this.h[i] / 2).toFixed(2) + 'px,0) scale(' + s.toFixed(4) + ')';
+      it.li.style.opacity = o.toFixed(3);
+      it.li.style.filter = b > 0.05 ? 'blur(' + b.toFixed(2) + 'px)' : 'none';
+    }
+    this.thumb.style.transform = 'translate3d(0,' + (p * 100).toFixed(2) + '%,0)';
+  }
+  setState() {
+    this.items.forEach((it, i) => {
+      const on = i === this.active;
+      it.li.classList.toggle('is-active', on);
+      if (on) it.a.setAttribute('aria-current', 'true');
+      else { it.a.removeAttribute('aria-current'); it.meta.classList.remove('is-shown'); }
+    });
+  }
+  showMeta() { this.items[this.active].meta.classList.add('is-shown'); }
+  // Put project n in focus at once, with no motion (used on load for index.html#slug).
+  jump(n) {
+    n = Math.max(0, Math.min(this.N - 1, n));
+    this.active = n; this.p = n; this.v = 0;
+    this.setState();
+    this.render();
+    clearTimeout(this._metaT);
+    this._metaT = setTimeout(() => this.showMeta(), this.cfg.metaDelayMs);
+  }
+
+  go(target) {
+    const n = Math.max(0, Math.min(this.N - 1, target));
+    if (n === this.active) { if (target !== n) this.nudge(target > n ? 1 : -1); return; }
+    this.active = n;
+    this.setState();
+    clearTimeout(this._metaT);
+    // Keep keyboard focus on the project in focus, so Enter opens what you see.
+    if (this.ol.contains(document.activeElement)) this.items[n].a.focus({ preventScroll: true });
+    if (this.reduce) { this.fade(); return; }
+    if (Math.abs(this.v) < 0.5) this.t0 = performance.now(); // from rest, let the pull build up gently
+    this.landed = false;
+    this.kick();
+  }
+  // Past either end: a small kick of velocity, and the spring pulls it back.
+  nudge(dir) {
+    if (this.reduce || Math.abs(this.v) > this.cfg.nudge) return;
+    this.v += dir * this.cfg.nudge;
+    this.kick();
+  }
+  fade() {
+    const c = this.cfg, ol = this.ol;
+    clearTimeout(this._fadeT);
+    ol.style.transition = 'opacity ' + c.fadeOutMs + 'ms ease';
+    ol.style.opacity = '0';
+    this._fadeT = setTimeout(() => {
+      this.p = this.active;
+      this.v = 0;
+      this.render();
+      this.showMeta();
+      ol.style.transition = 'opacity ' + c.fadeInMs + 'ms ease';
+      ol.style.opacity = '1';
+    }, c.fadeOutMs);
+  }
+  kick() {
+    if (this._raf) return;
+    this._last = performance.now();
+    this.ol.classList.add('is-moving');
+    this._raf = requestAnimationFrame(this.tick);
+  }
+  tick(now) {
+    const c = this.cfg;
+    const dt = Math.min(1 / 30, Math.max(0, (now - this._last) / 1000));
+    this._last = now;
+    const x = c.rampMs > 0 ? Math.min(1, Math.max(0, (now - this.t0) / c.rampMs)) : 1;
+    const k = c.stiffness * x * x * (3 - 2 * x);
+    const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      this.v += (-k * (this.p - this.active) - c.damping * this.v) / c.mass * h;
+      this.p += this.v * h;
+    }
+    const off = Math.abs(this.p - this.active);
+    if (!this.landed && off < c.landAt) {
+      this.landed = true;
+      this._metaT = setTimeout(() => this.showMeta(), c.metaDelayMs);
+    }
+    const done = off < 5e-4 && Math.abs(this.v) < 5e-3;
+    if (done) { this.p = this.active; this.v = 0; }
+    this.render();
+    if (this.onDrift) this.onDrift(done ? 0 : -c.parallaxPx * Math.tanh(this.v / 3));
+    if (done) { this._raf = 0; this.ol.classList.remove('is-moving'); }
+    else this._raf = requestAnimationFrame(this.tick);
+  }
+
+  bind() {
+    this.lockUntil = 0;
+    this._keyLock = 0;
+    this._wLast = -Infinity;
+    this._wArmed = true;
+    this._wAcc = 0;
+    this._wDir = 0;
+    this._wHist = [];
+    window.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
+    document.addEventListener('keydown', (e) => this.onKey(e));
+    document.addEventListener('touchstart', (e) => {
+      const t = e.touches;
+      this._touch = t.length === 1 ? { x: t[0].clientX, y: t[0].clientY, used: false } : null;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => this.onTouchMove(e), { passive: false });
+    const relayout = () => { this.measure(); this.render(); };
+    if (window.ResizeObserver) new ResizeObserver(relayout).observe(this.root);
+    else window.addEventListener('resize', relayout);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+  }
+  // One deliberate gesture = one step. A gesture is a run of wheel events without a pause. It
+  // steps once its scrolling adds up to wheelThreshold, then stays spent: the rest of it, including
+  // trackpad inertia, is ignored. A pause, a change of direction, or (after the lock) a sudden jump
+  // in strength, which inertia never makes, starts a new gesture.
+  onWheel(e) {
+    if (e.ctrlKey) return; // trackpad pinch: let the browser zoom
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // sideways swipes stay with the browser
+    e.preventDefault();
+    const c = this.cfg, now = performance.now();
+    let dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.vh : 1);
+    // A mouse wheel notch is one step, however few px the browser reports for it, with only a short lock
+    // since a wheel has no momentum to filter out. (A notch has wheelDeltaY of 120. On a trackpad,
+    // wheelDeltaY is about -3 * deltaY.)
+    const wd = Math.abs(e.wheelDeltaY || 0);
+    if (wd >= 120 && wd % 120 === 0 && Math.abs(wd - 3 * Math.abs(e.deltaY)) > 1.5 && dy) {
+      this._wLast = now;
+      this._wArmed = false;
+      if (now >= this.lockUntil) { this.lockUntil = now + c.notchLockMs; this.go(this.active + Math.sign(dy)); }
+      return;
+    }
+    const mag = Math.abs(dy), dir = Math.sign(dy), gap = now - this._wLast, hist = this._wHist;
+    this._wLast = now;
+    if (gap > c.gestureGapMs) {
+      this._wArmed = true;
+      this._wAcc = 0;
+      hist.length = 0;
+    } else if (!this._wArmed && now >= this.lockUntil && mag >= c.riseMin) {
+      const avg = hist.length ? hist.reduce((a, b) => a + b, 0) / hist.length : 0;
+      if (dir !== this._wDir || mag > avg * c.riseRatio) { this._wArmed = true; this._wAcc = 0; }
+    }
+    hist.push(mag);
+    if (hist.length > 4) hist.shift();
+    if (dir) this._wDir = dir;
+    if (!this._wArmed || now < this.lockUntil || !dir) return;
+    this._wAcc = (Math.sign(this._wAcc) === dir ? this._wAcc * Math.exp(-gap / 250) : 0) + dy;
+    if (Math.abs(this._wAcc) >= c.wheelThreshold) {
+      this._wArmed = false;
+      this._wAcc = 0;
+      this.lockUntil = now + c.wheelLockMs;
+      this.go(this.active + dir);
+    }
+  }
+  onKey(e) {
+    this._downOn = null;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    let to;
+    switch (e.key) {
+      case 'ArrowDown': case 'PageDown': to = this.active + 1; break;
+      case 'ArrowUp': case 'PageUp': to = this.active - 1; break;
+      case 'Home': to = 0; break;
+      case 'End': to = this.N - 1; break;
+      default: return;
+    }
+    e.preventDefault();
+    const now = performance.now();
+    if (now < this._keyLock) return;
+    this._keyLock = now + this.cfg.keyLockMs;
+    this.go(to);
+  }
+  onTouchMove(e) {
+    if (e.touches.length !== 1) return; // two fingers: let the browser zoom
+    if (e.cancelable) e.preventDefault(); // the page never scrolls
+    const s = this._touch;
+    if (!s || s.used) return;
+    const dx = s.x - e.touches[0].clientX, dy = s.y - e.touches[0].clientY;
+    if (Math.abs(dy) >= this.cfg.swipePx && Math.abs(dy) > Math.abs(dx)) {
+      s.used = true; // one step per swipe
+      this.go(this.active + (dy > 0 ? 1 : -1));
+    }
+  }
+}
+
+// The hover preview: while the mouse is over a project title, a card with a picture, a one-line summary and a
+// few facts trails the cursor, sitting just left of the title. It eases toward its target each frame (PEEK.lerp)
+// and leans a little in the direction it is moving. Mouse and wide layouts only.
+class Peek {
+  constructor(el, projects, items, cfg) {
+    this.el = el;
+    this.cfg = cfg;
+    el.style.width = cfg.width + 'px';
+    const figs = window.FIGS || {};
+    this.items = projects.map((pr) => {
+      const it = document.createElement('div');
+      it.className = 'peek-item';
+      const media = document.createElement('div');
+      media.className = 'peek-media';
+      const pv = pr.preview || {};
+      let video = null;
+      if (pv.img) {
+        pv.img.forEach((src, k) => {
+          const im = new Image();
+          im.alt = ''; im.decoding = 'async'; im.src = src;
+          if (pv.img.length > 1) im.className = k ? 'th-dark' : 'th-light';
+          media.append(im);
+        });
+      } else if (pv.video) {
+        video = document.createElement('video');
+        video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'none';
+        if (pv.poster) video.poster = pv.poster;
+        video.src = pv.video;
+        media.append(video);
+      } else if (pv.fig && figs[pv.fig]) {
+        media.innerHTML = figs[pv.fig];
+      }
+      const text = document.createElement('div');
+      text.className = 'peek-text';
+      const sum = document.createElement('p');
+      sum.className = 'peek-sum';
+      sum.textContent = pr.summary || pr.title;
+      text.append(sum);
+      if (pr.stat) {
+        const stat = document.createElement('p');
+        stat.className = 'peek-stat';
+        stat.textContent = pr.stat;
+        text.append(stat);
+      }
+      it.append(media, text);
+      el.append(it);
+      return { it, video };
+    });
+    this.cur = -1;
+    this.on = false;
+    this.x = 0; this.y = 0; this.rot = 0;
+    this.tick = this.tick.bind(this);
+    this.rm = matchMedia('(prefers-reduced-motion: reduce)');
+    this.ok = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 821px)');
+    items.forEach(({ a }, i) => {
+      a.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.show(i, a, e); });
+      a.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { this.mx = e.clientX; this.my = e.clientY; } });
+      a.addEventListener('pointerleave', () => this.hide());
+    });
+    window.addEventListener('blur', () => this.close());
+    window.addEventListener('pageshow', () => this.close()); // coming back from a project page
+  }
+  // Where the card wants to be: left of the hovered title, centred on the cursor, inside the window.
+  target() {
+    const r = this.anchor.getBoundingClientRect(), c = this.cfg, w = this.w, h = this.h;
+    let tx = r.left - c.gap - w + (this.mx - (r.left + r.width / 2)) * 0.06;
+    let ty = this.my - h / 2;
+    tx = Math.max(16, Math.min(innerWidth - w - 16, tx));
+    ty = Math.max(16, Math.min(innerHeight - h - 16, ty));
+    return [tx, ty];
+  }
+  show(i, a, e) {
+    if (!this.ok.matches) return;
+    clearTimeout(this._hideT);
+    this.anchor = a; this.mx = e.clientX; this.my = e.clientY;
+    if (i !== this.cur) {
+      const prev = this.items[this.cur];
+      if (prev) { prev.it.classList.remove('is-current'); if (prev.video) prev.video.pause(); }
+      const next = this.items[i];
+      next.it.classList.add('is-current');
+      if (next.video && !this.rm.matches) { const p = next.video.play(); if (p && p.catch) p.catch(() => {}); }
+      this.cur = i;
+    }
+    this.w = this.el.offsetWidth; this.h = this.el.offsetHeight;
+    if (!this.on) {
+      // Appear where it belongs rather than flying in from the last spot.
+      [this.x, this.y] = this.target();
+      this.rot = 0;
+      this.on = true;
+      this.el.classList.add('is-on');
+    }
+    clearTimeout(this._offT);
+    if (!this._raf) this._raf = requestAnimationFrame(this.tick);
+  }
+  // Leaving a title closes the card after a short grace period, so moving straight to the next title
+  // cross-fades the card's contents instead of closing and reopening it.
+  hide() {
+    clearTimeout(this._hideT);
+    this._hideT = setTimeout(() => this.close(), 140);
+  }
+  close() {
+    clearTimeout(this._hideT);
+    if (!this.on) return;
+    this.on = false;
+    this.el.classList.remove('is-on');
+    // Keep moving while the card wipes shut, then rest.
+    clearTimeout(this._offT);
+    this._offT = setTimeout(() => {
+      const it = this.items[this.cur];
+      if (it && it.video) it.video.pause();
+      if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; }
+    }, 450);
+  }
+  tick() {
+    const [tx, ty] = this.target(), c = this.cfg;
+    const k = this.rm.matches ? 1 : c.lerp;
+    const px = this.x;
+    this.x += (tx - this.x) * k;
+    this.y += (ty - this.y) * k;
+    const lean = this.rm.matches ? 0 : Math.max(-c.tilt, Math.min(c.tilt, (this.x - px) * 0.3));
+    this.rot += (lean - this.rot) * 0.12;
+    this.el.style.transform = 'translate3d(' + this.x.toFixed(1) + 'px,' + this.y.toFixed(1) + 'px,0) rotate(' + this.rot.toFixed(2) + 'deg)';
+    this._raf = requestAnimationFrame(this.tick);
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  // The scroller goes first so the projects are in place before the Lorenz points are computed.
+  const work = document.getElementById('work');
+  if (work && PROJECTS.length) {
+    const fs = new FocusScroller(work, PROJECTS, SCROLLER);
+    // index.html#slug (the project pages link back this way) starts with that project in focus.
+    const start = PROJECTS.findIndex((p) => p.slug && '#' + p.slug === location.hash);
+    if (start > 0) fs.jump(start);
+    window.addEventListener('hashchange', () => {
+      const i = PROJECTS.findIndex((p) => p.slug && '#' + p.slug === location.hash);
+      if (i >= 0) fs.go(i);
+    });
+    const peek = document.querySelector('.peek');
+    if (peek) new Peek(peek, PROJECTS, fs.items, PEEK);
+    // Parallax: while a project moves, the cloud chamber drifts with it a few px, the Lorenz plot half as far.
+    const chamber = document.querySelector('[data-chamber]');
+    fs.onDrift = (px) => {
+      if (chamber) chamber.style.transform = px ? 'translate3d(0,' + px.toFixed(2) + 'px,0)' : '';
+      const wave = document.querySelector('[data-wave]');
+      if (wave) wave.style.transform = px ? 'translate3d(0,' + (px / 2).toFixed(2) + 'px,0)' : '';
+    };
+  }
+  const c = new Component();
+  const root = document.documentElement;
+  const sw = document.getElementById('theme-switch');
+  const apply = (name, save) => {
+    root.setAttribute('data-theme', name);
+    sw.setAttribute('aria-checked', String(name === 'dark'));
+    c.setTheme(name);
+    if (save) { try { localStorage.setItem('theme', name); } catch (e) {} }
+  };
+  apply(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
+  sw.addEventListener('click', () => apply(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true));
+  // Follow the system setting until the visitor picks a theme with the switch.
+  try {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+      let saved = null;
+      try { saved = localStorage.getItem('theme'); } catch (err) {}
+      if (saved !== 'light' && saved !== 'dark') apply(e.matches ? 'dark' : 'light', false);
+    });
+  } catch (e) {}
+  // The cursor is the radioactive source; a tap or click drops a quick burst of alphas.
+  document.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse') c.cursor(ev.clientX, ev.clientY); });
+  document.documentElement.addEventListener('mouseleave', () => { c.cursor(null, null); });
+  window.addEventListener('blur', () => { c.cursor(null, null); });
+  document.addEventListener('pointerdown', (ev) => { if (!c._reduce) c._burst = [ev.clientX, ev.clientY]; });
+  c.componentDidMount();
+});
+</script>
+</body>
+</html>

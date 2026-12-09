@@ -1,0 +1,5 @@
+# Local working backups — kept on disk, not published
+index.backup-*.html
+
+# macOS
+.DS_Store
