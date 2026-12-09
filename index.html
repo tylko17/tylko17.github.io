@@ -129,6 +129,8 @@ html, body { overscroll-behavior: none; }
 .type .ch.is-at::after { content: ''; position: absolute; right: -0.08em; top: 0.08em; bottom: 0.06em; width: 0.055em; min-width: 1px; background: currentColor; animation: caret 1.05s steps(1, end) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 #contact.is-held { opacity: 0; }
+#contact a { color: inherit; text-decoration: none; border-bottom: 0.5px solid transparent; transition: border-color 0.25s ease; }
+#contact a:hover, #contact a:focus-visible { border-bottom-color: currentColor; }
 #contact.is-held.is-in { opacity: 1; transition: opacity 0.55s ease; }
 
 /* The focused project arrives first, its neighbours follow (--d, set per title by the script). */
@@ -224,7 +226,7 @@ html, body { overscroll-behavior: none; }
       <div style="display: flex; flex-direction: column; gap: 10px">
         <h1 class="name">Luke Bula</h1>
         <span class="subtitle">Physics and computer science student at Yale University</span>
-        <span id="contact" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em">[EMAIL] / GITHUB / RESUME</span>
+        <span id="contact" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.04em"><a href="mailto:luke.bula@yale.edu">LUKE.BULA@YALE.EDU</a> / <a href="https://github.com/tylko17" rel="me noopener">GITHUB</a> / RESUME</span>
       </div>
 
       <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px">
